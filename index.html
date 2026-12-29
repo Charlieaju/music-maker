@@ -3,1185 +3,1278 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>악보 스튜디오 — 정밀 채보 &amp; 작곡 악보 조판</title>
+  <title>Boks Music Studio - YuE2 · ACE Music 악보 및 구간 재생성</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap');
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
     body {
-      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #f8fafc;
-      color: #0f172a;
+      margin: 0;
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #0E1117;
+      color: #F3F4F6;
+      min-height: 100vh;
+      overflow-x: hidden;
     }
-    .serif-title {
-      font-family: 'Noto Serif KR', Georgia, serif;
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     }
-    .a4-sheet {
-      background: #ffffff;
-      box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.14);
-      border: 1px solid #e2e8f0;
+
+    .panel {
+      background: #161B26;
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
-    .active-measure {
-      fill: rgba(79, 70, 229, 0.08);
-      stroke: rgba(79, 70, 229, 0.45);
-      stroke-width: 1.2;
+
+    .panel-soft {
+      background: #1E2534;
+      border: 1px solid rgba(255, 255, 255, 0.09);
     }
+
+    .engine-active {
+      border-color: #38BDF8 !important;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(99, 102, 241, 0.14)) !important;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .measure-selected {
+      background: rgba(245, 158, 11, 0.24) !important;
+      border-color: #F59E0B !important;
+      color: #FEF3C7 !important;
+    }
+
+    .measure-playing {
+      box-shadow: 0 0 0 2px #10B981 inset;
+    }
+
+    .bar-pill {
+      cursor: pointer;
+      transition: all 0.12s ease;
+      user-select: none;
+    }
+
+    /* Custom slider */
+    input[type="range"].bm-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.14);
+      outline: none;
+    }
+    input[type="range"].bm-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #38BDF8;
+      border: 2px solid #0E1117;
+      cursor: pointer;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 999px; }
+
+    /* Print / PDF export mode */
     @media print {
-      body { background: #ffffff !important; }
-      .no-print { display: none !important; }
-      .print-only-full { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border: none !important; }
+      body { background: #FFFFFF !important; color: #000000 !important; }
+      header, .no-print { display: none !important; }
+      #staffViewWrap { display: block !important; background: #FFFFFF !important; border: none !important; }
+      main { display: block !important; padding: 0 !important; }
+      .print-only-title { display: block !important; color: #000 !important; margin-bottom: 12px; }
     }
+    .print-only-title { display: none; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-  <!-- Top Navigation -->
-  <header class="no-print sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+<body class="flex flex-col min-h-screen">
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-40 bg-[#0E1117]/95 backdrop-blur border-b border-white/10">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <!-- Brand -->
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
-          <i data-lucide="music" class="w-4 h-4"></i>
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 via-indigo-500 to-amber-400 flex items-center justify-center text-slate-950 font-black shrink-0 shadow">
+          <i data-lucide="disc-3" class="w-4 h-4"></i>
         </div>
         <div class="truncate">
-          <span class="font-bold text-slate-900 tracking-tight">악보 스튜디오</span>
-          <span class="hidden sm:inline text-xs text-slate-400 ml-2">정밀 채보 &amp; 벡터 악보 조판</span>
+          <div class="font-black text-sm leading-none tracking-tight flex items-center gap-1.5">
+            <span>Boks Music Studio</span>
+            <span id="headerEngineBadge" class="hidden sm:inline px-1.5 py-0.5 rounded text-[9px] font-black bg-sky-500/20 text-sky-300 border border-sky-500/30">ACE V1 Flash</span>
+          </div>
+          <div class="text-[10px] text-slate-400 font-semibold mt-0.5 truncate">YuE2 · ACE Music V1 Flash · 악보 & 구간 재생성</div>
         </div>
       </div>
-      <nav class="flex items-center gap-1 sm:gap-2 text-sm">
-        <button type="button" data-nav="studio" class="nav-btn px-3 py-1.5 rounded-lg font-medium bg-indigo-50 text-indigo-700">채보 스튜디오</button>
-        <button type="button" data-nav="console" class="nav-btn px-3 py-1.5 rounded-lg font-medium text-slate-600 hover:bg-slate-100">보정 콘솔</button>
-        <button type="button" data-nav="workflow" class="nav-btn hidden md:inline-flex px-3 py-1.5 rounded-lg font-medium text-slate-600 hover:bg-slate-100">무료 편곡 가이드</button>
-      </nav>
+
+      <!-- View Tabs -->
+      <div class="flex items-center p-1 rounded-xl bg-white/5 border border-white/10 shrink-0">
+        <button data-tab="studio" class="main-tab px-3 py-1 rounded-lg text-xs font-extrabold transition">생성·악보</button>
+        <button data-tab="setup" class="main-tab px-3 py-1 rounded-lg text-xs font-extrabold transition">엔진·PC사양</button>
+      </div>
+
+      <!-- Export Actions -->
+      <div class="hidden md:flex items-center gap-1.5 shrink-0">
+        <button id="exportAbcBtn" class="px-2.5 py-1.5 rounded-xl panel-soft hover:bg-white/10 text-[11px] font-extrabold flex items-center gap-1 transition">
+          <i data-lucide="file-text" class="w-3.5 h-3.5 text-amber-300"></i>ABC
+        </button>
+        <button id="exportMidiBtn" class="px-2.5 py-1.5 rounded-xl panel-soft hover:bg-white/10 text-[11px] font-extrabold flex items-center gap-1 transition">
+          <i data-lucide="music-2" class="w-3.5 h-3.5 text-sky-300"></i>MIDI
+        </button>
+        <button id="exportPdfBtn" class="px-2.5 py-1.5 rounded-xl panel-soft hover:bg-white/10 text-[11px] font-extrabold flex items-center gap-1 transition">
+          <i data-lucide="printer" class="w-3.5 h-3.5 text-emerald-300"></i>PDF
+        </button>
+      </div>
     </div>
   </header>
 
-  <!-- Toast Banner -->
-  <div id="toast" class="no-print fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
-    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
-    <span id="toast-msg">완료되었습니다.</span>
-  </div>
+  <!-- ==================== TAB 1: STUDIO (GENERATION + SCORE + PARTIAL REGEN) ==================== -->
+  <main id="tab-studio" class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 pb-24">
 
-  <!-- Hero Summary -->
-  <section class="no-print bg-gradient-to-b from-white to-slate-50 border-b border-slate-200">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-      <div class="max-w-2xl">
-        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold mb-3">
-          <span>CLIENT-SIDE AUDIO ANALYSIS</span>
-          <span>·</span>
-          <span>A4 벡터 조판 · MXL · MIDI</span>
-        </div>
-        <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-          오디오 한 트랙에서 조성·템포·선율을 읽어 A4 벡터 악보로 조판합니다.
-        </h1>
-        <p class="mt-2 text-sm sm:text-base text-slate-600">
-          음원을 올리거나 사전 샘플을 선택해 즉시 채보하고, 보정 콘솔에서 키 변환·템포·이조악기·코드폼을 다듬어 PDF 인쇄 및 MusicXML/MIDI로 내보내세요.
-        </p>
-      </div>
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
-        <div class="bg-white border border-slate-200 rounded-xl p-3">
-          <div class="text-xs text-slate-500">외부 유료 API</div>
-          <div class="text-base font-bold text-slate-900 mt-0.5">0원</div>
-        </div>
-        <div class="bg-white border border-slate-200 rounded-xl p-3">
-          <div class="text-xs text-slate-500">벡터 출력</div>
-          <div class="text-base font-bold text-slate-900 mt-0.5">A4 인쇄·SVG</div>
-        </div>
-        <div class="bg-white border border-slate-200 rounded-xl p-3">
-          <div class="text-xs text-slate-500">내보내기</div>
-          <div class="text-base font-bold text-slate-900 mt-0.5">MXL · MIDI</div>
-        </div>
-        <div class="bg-white border border-slate-200 rounded-xl p-3">
-          <div class="text-xs text-slate-500">이조 지원</div>
-          <div class="text-base font-bold text-slate-900 mt-0.5">C / B♭ / E♭</div>
-        </div>
-      </div>
-    </div>
-  </section>
+    <!-- LEFT COLUMN: GENERATION CONTROLS & VERSION HISTORY (4 cols) -->
+    <aside class="lg:col-span-4 flex flex-col gap-3 no-print">
 
-  <!-- Main Workspace -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-8">
-    <!-- 01. Studio Grid -->
-    <section id="sec-studio" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <!-- Left: Input & Settings -->
-      <div class="no-print lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-5">
+      <!-- Engine Selector & Generation Form -->
+      <div class="panel rounded-3xl p-4 space-y-3.5">
         <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">01</span>
-            <h2 class="font-bold text-slate-900">채보 스튜디오</h2>
-          </div>
-          <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">무료 무제한</span>
+          <h2 class="text-xs font-black text-slate-200 flex items-center gap-1.5">
+            <i data-lucide="cpu" class="w-4 h-4 text-sky-400"></i>
+            AI 음악 생성 엔진
+          </h2>
+          <span class="text-[10px] font-bold text-emerald-400" id="installedCountLabel">2개 설치됨</span>
         </div>
 
-        <!-- Dropzone -->
-        <div>
-          <label id="dropzone" for="audio-file-input" class="block border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50 hover:bg-indigo-50/40 transition rounded-xl p-4 text-center cursor-pointer">
-            <input id="audio-file-input" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.webm" class="hidden" />
-            <i data-lucide="upload-cloud" class="w-7 h-7 text-indigo-500 mx-auto mb-1.5"></i>
-            <div class="text-sm font-semibold text-slate-800" id="file-label">오디오를 이곳에 놓거나 눌러 선택하세요</div>
-            <div class="text-xs text-slate-500 mt-1">mp3 · wav · m4a · ogg · webm (브라우저 내 직접 분석)</div>
-          </label>
-        </div>
-
-        <!-- Built-in Samples -->
-        <div>
-          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">사전 샘플 바로 불러오기</div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <button type="button" data-sample="carol" class="sample-btn text-left px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 transition">
-              <div class="text-xs font-bold text-indigo-900 truncate">눈꽃이 춤추는 밤</div>
-              <div class="text-[11px] text-indigo-600">보컬 · 캐롤 · C</div>
-            </button>
-            <button type="button" data-sample="trio" class="sample-btn text-left px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition">
-              <div class="text-xs font-bold text-slate-800 truncate">피아노 삼중주</div>
-              <div class="text-[11px] text-slate-500">연주곡 · B♭ · ♩=72</div>
-            </button>
-            <button type="button" data-sample="ballad" class="sample-btn text-left px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition">
-              <div class="text-xs font-bold text-slate-800 truncate">겨울 바다 멜로디</div>
-              <div class="text-[11px] text-slate-500">보컬 · 발라드 · G</div>
-            </button>
-          </div>
-        </div>
-
-        <!-- Title & Subtitle -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1" for="inp-title">곡 제목</label>
-            <input id="inp-title" type="text" value="눈꽃이 춤추는 밤" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1" for="inp-subtitle">부제 · 문구</label>
-            <input id="inp-subtitle" type="text" value="경쾌한 7080 팝록 크리스마스 캐롤" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          </div>
-        </div>
-
-        <!-- Performance Mode -->
-        <div>
-          <div class="text-xs font-semibold text-slate-600 mb-1.5">연주 형태</div>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" data-perf="instrumental" class="perf-btn px-3 py-2 rounded-lg border text-xs font-semibold border-slate-200 text-slate-700 hover:bg-slate-50">
-              연주곡 <span class="font-normal text-slate-400">피아노·기타</span>
-            </button>
-            <button type="button" data-perf="vocal" class="perf-btn px-3 py-2 rounded-lg border text-xs font-semibold border-indigo-600 bg-indigo-50 text-indigo-700">
-              보컬곡 <span class="font-normal text-indigo-500">노래·가사</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Score Format -->
-        <div>
-          <div class="text-xs font-semibold text-slate-600 mb-1.5">악보 형식</div>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" data-format="leadsheet" class="fmt-btn px-3 py-2 rounded-lg border text-xs font-medium border-slate-200 text-slate-700 hover:bg-slate-50">악보만 (리드시트)</button>
-            <button type="button" data-format="lyrics_page" class="fmt-btn px-3 py-2 rounded-lg border text-xs font-medium border-slate-200 text-slate-700 hover:bg-slate-50">악보 + 2단 가사</button>
-            <button type="button" data-format="syllables" class="fmt-btn px-3 py-2 rounded-lg border text-xs font-semibold border-indigo-600 bg-indigo-50 text-indigo-700">음표 아래 음절 배치</button>
-            <button type="button" data-format="piano_grand" class="fmt-btn px-3 py-2 rounded-lg border text-xs font-medium border-slate-200 text-slate-700 hover:bg-slate-50">피아노 양손 (2단)</button>
-          </div>
-        </div>
-
-        <!-- Transposing Instrument & Chord Forms -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <div class="text-xs font-semibold text-slate-600 mb-1.5">이조악기 (기보만 변경)</div>
-            <div class="grid grid-cols-3 gap-1.5">
-              <button type="button" data-inst="C" class="inst-btn py-1.5 rounded-lg border text-xs font-semibold border-indigo-600 bg-indigo-50 text-indigo-700">C</button>
-              <button type="button" data-inst="Bb" class="inst-btn py-1.5 rounded-lg border text-xs font-medium border-slate-200 text-slate-700">B♭</button>
-              <button type="button" data-inst="Eb" class="inst-btn py-1.5 rounded-lg border text-xs font-medium border-slate-200 text-slate-700">E♭</button>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-engine="yue2" class="engine-btn rounded-2xl p-2.5 border border-white/10 bg-white/5 text-left transition">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black">YuE2</span>
+              <span class="w-2 h-2 rounded-full bg-emerald-400" id="dot-yue2"></span>
             </div>
-          </div>
-          <div>
-            <div class="text-xs font-semibold text-slate-600 mb-1.5">코드폼 표시</div>
-            <select id="sel-chordform" class="w-full px-2.5 py-1.5 text-xs font-medium border border-slate-300 rounded-lg bg-white">
-              <option value="both">🎸 기타 + 🎹 피아노 둘 다</option>
-              <option value="guitar">🎸 기타 코드표만</option>
-              <option value="piano">🎹 피아노 건반표만</option>
-              <option value="none">표시 안 함</option>
-            </select>
-          </div>
+            <div class="text-[10px] text-slate-400 font-semibold mt-0.5">최대 5분 · 커버 지원</div>
+          </button>
+
+          <button type="button" data-engine="ace" class="engine-btn rounded-2xl p-2.5 border border-white/10 bg-white/5 text-left transition">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black">ACE V1 Flash</span>
+              <span class="w-2 h-2 rounded-full bg-emerald-400" id="dot-ace"></span>
+            </div>
+            <div class="text-[10px] text-slate-400 font-semibold mt-0.5">최대 8분 · 고속 생성</div>
+          </button>
         </div>
 
-        <!-- Lyrics Input -->
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1" for="inp-lyrics">가사 원문 (구간 표기 [Verse 1] · [Chorus] 지원)</label>
-          <textarea id="inp-lyrics" rows="4" class="w-full px-3 py-2 text-xs leading-relaxed border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">[Verse 1]
-차가운 바람 끝에 반짝이는 불빛들
-거리마다 울려 퍼진 설레는 종소리
-
-[Chorus]
-랄랄라 눈꽃이 춤추는 이 밤에
-은빛 종소리 타고 달려가요</textarea>
+        <!-- Mode Toggle: Create New vs Cover Song -->
+        <div class="flex p-1 rounded-xl bg-black/30 border border-white/5">
+          <button type="button" id="modeNewBtn" class="flex-1 py-1.5 rounded-lg text-[11px] font-extrabold transition bg-white/15 text-white">새 곡 만들기</button>
+          <button type="button" id="modeCoverBtn" class="flex-1 py-1.5 rounded-lg text-[11px] font-extrabold transition text-slate-400">커버곡 제작</button>
         </div>
 
-        <!-- Engrave Action -->
-        <button id="btn-engrave" type="button" class="w-full py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
-          <i data-lucide="sparkles" class="w-4 h-4"></i>
-          <span>악보로 조판하기</span>
-        </button>
-
-        <!-- Progress bar -->
-        <div id="progress-wrap" class="hidden space-y-1.5">
-          <div class="flex justify-between text-xs text-slate-600">
-            <span id="progress-stage">오디오 분석 중...</span>
-            <span id="progress-pct">0%</span>
+        <!-- Cover Song Reference Box -->
+        <div id="coverUploadBox" class="hidden rounded-2xl p-3 bg-indigo-500/10 border border-indigo-400/25 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-bold text-indigo-200">원곡 오디오 참조</span>
+            <label for="coverFileInput" class="cursor-pointer px-2.5 py-1 rounded-lg bg-indigo-500/30 hover:bg-indigo-500/45 text-[10px] font-black text-white transition">
+              파일 선택
+            </label>
+            <input id="coverFileInput" type="file" accept="audio/*" class="hidden" />
           </div>
-          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-            <div id="progress-bar" class="h-full bg-indigo-600 transition-all duration-200" style="width: 0%"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Right: Score Result Viewer -->
-      <div class="lg:col-span-7 space-y-4">
-        <!-- Toolbar -->
-        <div class="no-print bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <span class="px-2.5 py-1 rounded-lg bg-slate-100 font-semibold text-slate-700">조성: <span id="meta-key" class="text-indigo-700">C major</span></span>
-            <span class="px-2.5 py-1 rounded-lg bg-slate-100 font-semibold text-slate-700">템포: <span id="meta-bpm" class="text-indigo-700">♩ = 124</span></span>
-            <span class="px-2.5 py-1 rounded-lg bg-slate-100 font-semibold text-slate-700">박자: <span>4/4</span></span>
-            <span class="px-2.5 py-1 rounded-lg bg-slate-100 font-semibold text-slate-700">마디: <span id="meta-bars">16</span></span>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button id="btn-play" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 transition">
-              <i data-lucide="play" class="w-3.5 h-3.5"></i>
-              <span id="play-label">악보 재생</span>
-            </button>
-            <button id="btn-print" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1">
-              <i data-lucide="printer" class="w-3.5 h-3.5"></i>
-              <span>PDF/인쇄</span>
-            </button>
-            <button id="btn-mxl" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1">
-              <i data-lucide="file-code" class="w-3.5 h-3.5"></i>
-              <span>MXL</span>
-            </button>
-            <button id="btn-mid" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i>
-              <span>MIDI</span>
-            </button>
-          </div>
+          <div id="coverFileName" class="text-[10px] text-slate-300 truncate">선택된 파일 없음 (데모 원곡 멜로디 사용 가능)</div>
         </div>
 
-        <!-- A4 Vector Score Sheet -->
-        <div id="score-sheet" class="a4-sheet print-only-full rounded-2xl p-6 sm:p-10 min-h-[680px]">
-          <!-- Rendered dynamically by JS -->
-        </div>
-      </div>
-    </section>
-
-    <!-- 02. Correction Console -->
-    <section id="sec-console" class="no-print bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">02</span>
-          <h2 class="font-bold text-slate-900">조성 · 템포 보정 콘솔</h2>
-        </div>
-        <span class="text-xs text-slate-500">저장된 전사 결과를 재사용해 음높이·템포·이조 기보를 즉시 다시 조판합니다.</span>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-        <!-- Key Transpose -->
+        <!-- Title & Prompt -->
         <div class="space-y-2">
-          <label class="block text-xs font-semibold text-slate-600" for="sel-target-key">멜로디 키 변환 (실제 음높이 이동)</label>
-          <select id="sel-target-key" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-            <option value="auto">자동 판독 조성 유지</option>
-            <option value="C">C major</option>
-            <option value="G">G major</option>
-            <option value="D">D major</option>
-            <option value="A">A major</option>
-            <option value="E">E major</option>
-            <option value="F">F major</option>
-            <option value="Bb">B♭ major</option>
-            <option value="Eb">E♭ major</option>
-            <option value="Ab">A♭ major</option>
-            <option value="Am">A minor</option>
-            <option value="Em">E minor</option>
-            <option value="Dm">D minor</option>
+          <input id="songTitleInput" type="text" value="비 오는 밤의 시티팝" placeholder="곡 제목" class="w-full panel-soft rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-sky-400" />
+          <textarea id="songPromptInput" rows="2" placeholder="장르·분위기·악기 프롬프트 (예: 따뜻한 로파이 피아노와 잔잔한 드럼, 감성적인 후렴구)" class="w-full panel-soft rounded-xl px-3 py-2 text-xs text-slate-100 leading-relaxed focus:outline-none focus:border-sky-400 resize-none">감성적인 일렉 피아노와 그루비한 베이스, 시원하게 터지는 시티팝 후렴구</textarea>
+        </div>
+
+        <!-- Duration Slider (dynamically capped: YuE2=5min, ACE=8min) -->
+        <div class="space-y-1">
+          <div class="flex items-center justify-between text-[11px] font-bold">
+            <span class="text-slate-400">생성 길이 (<span id="maxLenHint">최대 8분</span>)</span>
+            <span id="durationText" class="font-mono-code text-sky-300">3:20</span>
+          </div>
+          <input id="durationSlider" type="range" min="30" max="480" step="10" value="200" class="bm-slider w-full" />
+        </div>
+
+        <!-- Sound / Instrument Selector -->
+        <div class="flex items-center justify-between gap-2 text-[11px] font-bold">
+          <span class="text-slate-400 shrink-0">메인 사운드</span>
+          <select id="soundStyleSelect" class="panel-soft rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold text-amber-200 focus:outline-none flex-1">
+            <option value="piano">따뜻한 피아노 (Piano)</option>
+            <option value="epiano">일렉 피아노 (E-Piano)</option>
+            <option value="synth">아날로그 신스 (Synth)</option>
+            <option value="guitar">어쿠스틱 기타 (Pluck)</option>
+            <option value="organ">빈티지 오르간 (Organ)</option>
           </select>
         </div>
 
-        <!-- Tempo Stepper -->
-        <div class="space-y-2">
-          <div class="text-xs font-semibold text-slate-600">템포 (BPM)</div>
-          <div class="flex items-center gap-2">
-            <button type="button" id="btn-bpm-down" class="w-10 h-10 rounded-lg border border-slate-300 hover:bg-slate-50 font-bold text-slate-700">−</button>
-            <input id="inp-bpm" type="number" min="40" max="220" value="124" class="flex-1 text-center py-2 text-sm font-bold border border-slate-300 rounded-lg" />
-            <button type="button" id="btn-bpm-up" class="w-10 h-10 rounded-lg border border-slate-300 hover:bg-slate-50 font-bold text-slate-700">+</button>
-          </div>
-        </div>
-
-        <!-- Semitone Fine-Tune -->
-        <div class="space-y-2">
-          <div class="text-xs font-semibold text-slate-600">피치 미세 조정 (±6 반음)</div>
-          <div class="flex items-center gap-2">
-            <button type="button" id="btn-semi-down" class="w-10 h-10 rounded-lg border border-slate-300 hover:bg-slate-50 font-bold text-slate-700">−</button>
-            <div id="lbl-semi" class="flex-1 text-center py-2 text-sm font-bold border border-slate-200 bg-slate-50 rounded-lg">0 반음</div>
-            <button type="button" id="btn-semi-up" class="w-10 h-10 rounded-lg border border-slate-300 hover:bg-slate-50 font-bold text-slate-700">+</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-        <div class="text-xs text-slate-500" id="capo-hint">추천 카포: 원곡 키 기준 Capo 없음 (오픈 코드 연주 가능)</div>
-        <button id="btn-re-engrave" type="button" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition flex items-center gap-2">
-          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-          <span>다시 조판하기</span>
+        <button id="generateSongBtn" class="w-full py-3 rounded-2xl bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500 hover:brightness-110 font-black text-sm shadow-lg flex items-center justify-center gap-2 transition active:scale-[0.98]">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>전체 곡 생성하기</span>
         </button>
       </div>
-    </section>
 
-    <!-- 03. Free Open-Source Workflow Guide -->
-    <section id="sec-workflow" class="no-print bg-slate-900 text-slate-100 rounded-2xl p-6 space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="font-bold text-lg">무료 사보 · 편곡 풀코스 워크플로우</h2>
-        <span class="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">Open-Source Friendly</span>
+      <!-- Version History Panel (Preserves Original + Regenerated Versions) -->
+      <div class="panel rounded-3xl p-4 space-y-2.5 flex-1">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-black text-slate-200 flex items-center gap-1.5">
+            <i data-lucide="git-branch" class="w-4 h-4 text-emerald-400"></i>
+            버전 히스토리 (원본 보존)
+          </h3>
+          <span id="versionCountBadge" class="text-[10px] font-mono-code text-slate-400">1개</span>
+        </div>
+        <div id="versionList" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
-        <div class="bg-slate-800/70 rounded-xl p-4 border border-slate-700">
-          <div class="text-xs font-bold text-indigo-400 mb-1">STEP 1 · 음원 준비</div>
-          <div class="font-semibold mb-1">오디오 업로드 또는 샘플 선택</div>
-          <p class="text-xs text-slate-400">MP3/WAV 파일을 올리면 브라우저에서 직접 박자(BPM)·조성·선율을 분석합니다.</p>
+    </aside>
+
+    <!-- RIGHT COLUMN: SECTION SELECTOR + SCORE (PIANO ROLL & STAFF) + INPAINT TOOLS (8 cols) -->
+    <section class="lg:col-span-8 flex flex-col gap-3">
+
+      <div class="print-only-title text-2xl font-black" id="printTitleHeader">Boks Music Studio 악보</div>
+
+      <!-- Measure Timeline & Partial Regeneration Bar -->
+      <div class="panel rounded-3xl p-4 space-y-3 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xs font-black text-amber-300 flex items-center gap-1.5">
+              <i data-lucide="scissors" class="w-4 h-4"></i>
+              마디 선택 & 구간 다시 만들기
+            </h2>
+            <p class="text-[10px] text-slate-400 font-medium mt-0.5">마디를 클릭해 범위를 지정하세요. 잘 만들어진 구간은 그대로 유지하고 원하는 부분만 교체합니다.</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-[11px] font-mono-code">
+            <span class="px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-200 font-bold" id="selectedRangeBadge">선택: 5 ~ 6마디 (후렴)</span>
+          </div>
         </div>
-        <div class="bg-slate-800/70 rounded-xl p-4 border border-slate-700">
-          <div class="text-xs font-bold text-indigo-400 mb-1">STEP 2 · 정밀 보정</div>
-          <div class="font-semibold mb-1">키 변환 · 이조악기 · 가사 정렬</div>
-          <p class="text-xs text-slate-400">보정 콘솔에서 음역을 조절하고 C/B♭/E♭ 악보와 코드표를 맞춥니다.</p>
+
+        <!-- 8-Measure Interactive Bar Strip -->
+        <div id="measureSelectorRow" class="grid grid-cols-4 sm:grid-cols-8 gap-1.5"></div>
+
+        <!-- 4 Core Regeneration Actions from User Request -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+          <button id="regenSelectedBtn" class="px-2.5 py-2.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-100 text-[11px] font-black transition flex flex-col items-center gap-1">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-amber-300"></i>
+            <span>선택 구간 재생성</span>
+          </button>
+
+          <button id="regenToEndBtn" class="px-2.5 py-2.5 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-100 text-[11px] font-black transition flex flex-col items-center gap-1">
+            <i data-lucide="fast-forward" class="w-3.5 h-3.5 text-sky-300"></i>
+            <span>선택부터 끝까지</span>
+          </button>
+
+          <button id="keepMelodySwapSoundBtn" class="px-2.5 py-2.5 rounded-2xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/35 text-purple-100 text-[11px] font-black transition flex flex-col items-center gap-1">
+            <i data-lucide="wand-2" class="w-3.5 h-3.5 text-purple-300"></i>
+            <span>멜로디 유지·사운드 변경</span>
+          </button>
+
+          <button id="copyChorusBtn" class="px-2.5 py-2.5 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-100 text-[11px] font-black transition flex flex-col items-center gap-1">
+            <i data-lucide="copy" class="w-3.5 h-3.5 text-emerald-300"></i>
+            <span>후렴 다른 곳에 적용</span>
+          </button>
         </div>
-        <div class="bg-slate-800/70 rounded-xl p-4 border border-slate-700">
-          <div class="text-xs font-bold text-indigo-400 mb-1">STEP 3 · 무료 사보</div>
-          <div class="font-semibold mb-1">MuseScore Studio (.mxl)</div>
-          <p class="text-xs text-slate-400">내보낸 MXL 파일을 무료 MuseScore에서 열어 출판용 파트보로 다듬으세요.</p>
+      </div>
+
+      <!-- Score Viewer Card: Piano Roll + SVG 오선보 -->
+      <div class="panel rounded-3xl p-4 flex-1 flex flex-col gap-3 min-h-[420px]">
+        <div class="flex flex-wrap items-center justify-between gap-2 no-print">
+          <div class="flex items-center p-1 rounded-xl bg-black/30 border border-white/10">
+            <button id="viewPianoRollBtn" class="score-tab px-3 py-1 rounded-lg text-xs font-extrabold transition bg-sky-500 text-slate-950">피아노 롤</button>
+            <button id="viewStaffBtn" class="score-tab px-3 py-1 rounded-lg text-xs font-extrabold transition text-slate-400">오선보</button>
+            <button id="viewBothBtn" class="score-tab px-3 py-1 rounded-lg text-xs font-extrabold transition text-slate-400">동시 보기</button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400">
+              BPM
+              <input id="bpmInput" type="number" min="60" max="180" value="112" class="w-12 panel-soft rounded-lg px-1.5 py-1 text-[11px] font-mono-code font-bold text-white" />
+            </label>
+            <div class="flex md:hidden items-center gap-1">
+              <button id="mobileExportAbc" class="px-2 py-1 rounded-lg panel-soft text-[10px] font-bold">ABC</button>
+              <button id="mobileExportMidi" class="px-2 py-1 rounded-lg panel-soft text-[10px] font-bold">MIDI</button>
+              <button id="mobileExportPdf" class="px-2 py-1 rounded-lg panel-soft text-[10px] font-bold">PDF</button>
+            </div>
+          </div>
         </div>
-        <div class="bg-slate-800/70 rounded-xl p-4 border border-slate-700">
-          <div class="text-xs font-bold text-indigo-400 mb-1">STEP 4 · 무료 편곡</div>
-          <div class="font-semibold mb-1">LMMS / Cakewalk (.mid)</div>
-          <p class="text-xs text-slate-400">내보낸 MIDI 파일을 무료 DAW에 불러와 가상악기 편곡과 믹싱을 완성하세요.</p>
+
+        <!-- Piano Roll Canvas -->
+        <div id="pianoRollWrap" class="rounded-2xl overflow-hidden border border-white/10 bg-[#0B0E14] relative no-print">
+          <canvas id="pianoRollCanvas" class="w-full h-64 sm:h-72 block cursor-pointer"></canvas>
+          <div class="px-3 py-1.5 bg-black/40 border-t border-white/5 flex items-center justify-between text-[10px] text-slate-400 font-semibold">
+            <span>칸을 클릭하면 음표를 추가/삭제하고 피아노 소리로 바로 미리 들을 수 있어요.</span>
+            <span id="rollNoteHint" class="font-mono-code text-sky-300">C4 ~ C5 (8마디)</span>
+          </div>
+        </div>
+
+        <!-- Standard Musical Staff (SVG) -->
+        <div id="staffViewWrap" class="hidden rounded-2xl bg-white text-slate-900 p-4 overflow-x-auto border border-slate-200">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <div class="font-black text-sm text-slate-900" id="staffTitleLabel">비 오는 밤의 시티팝</div>
+              <div class="text-[10px] font-bold text-slate-500" id="staffMetaLabel">4/4 · BPM 112 · 피아노 악보 (8마디)</div>
+            </div>
+            <span class="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full no-print">선택 구간 강조됨</span>
+          </div>
+          <div id="staffSvgContainer" class="space-y-4"></div>
         </div>
       </div>
     </section>
   </main>
 
+  <!-- ==================== TAB 2: ENGINE INSTALL & PC SPEC RECOMMENDER ==================== -->
+  <section id="tab-setup" class="hidden flex-1 max-w-4xl w-full mx-auto p-4 pb-24 space-y-4">
+    <!-- PC Spec Recommender -->
+    <div class="panel rounded-3xl p-5 space-y-4">
+      <div>
+        <h2 class="text-lg font-black flex items-center gap-2">
+          <i data-lucide="monitor" class="w-5 h-5 text-sky-400"></i>
+          PC 사양별 AI 모델 추천
+        </h2>
+        <p class="text-xs text-slate-400 mt-0.5">보유한 GPU VRAM 및 RAM 사양을 선택하면 가장 쾌적하게 동작하는 엔진과 모델 구성을 추천해 드립니다.</p>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button data-vram="6" class="vram-btn panel-soft rounded-2xl p-3 text-center transition hover:border-sky-400">
+          <div class="text-sm font-black">6GB 이하</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">GTX 1660 / 내장</div>
+        </button>
+        <button data-vram="8" class="vram-btn panel-soft rounded-2xl p-3 text-center transition hover:border-sky-400">
+          <div class="text-sm font-black">8GB VRAM</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">RTX 3060 / 4060</div>
+        </button>
+        <button data-vram="12" class="vram-btn panel-soft rounded-2xl p-3 text-center transition hover:border-sky-400">
+          <div class="text-sm font-black">12GB VRAM</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">RTX 3060 12G / 4070</div>
+        </button>
+        <button data-vram="24" class="vram-btn panel-soft rounded-2xl p-3 text-center transition hover:border-sky-400">
+          <div class="text-sm font-black">16~24GB+</div>
+          <div class="text-[10px] text-slate-400 mt-0.5">RTX 4080 / 4090</div>
+        </button>
+      </div>
+
+      <div id="specRecommendationCard" class="rounded-2xl p-4 bg-gradient-to-r from-sky-500/15 to-indigo-500/15 border border-sky-400/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-1">
+          <div class="text-[10px] font-black text-sky-300">추천 구성</div>
+          <div class="text-base font-black" id="recTitle">ACE Music V1 Flash (경량 FP16)</div>
+          <div class="text-xs text-slate-300" id="recDesc">12GB VRAM에서 최대 8분 곡을 빠르고 안정적으로 생성하며, 커버곡 제작과 구간 재생성도 여유롭게 동작합니다.</div>
+        </div>
+        <button id="applyRecBtn" class="px-4 py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs shrink-0 transition">
+          추천 엔진 적용
+        </button>
+      </div>
+    </div>
+
+    <!-- Engine Install Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="panel rounded-3xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-black">YuE2 엔진</h3>
+            <p class="text-[11px] text-slate-400">최대 5분 생성 · 보컬/커버곡 정밀 표현</p>
+          </div>
+          <span id="setupStatusYue2" class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">설치됨</span>
+        </div>
+        <ul class="text-xs text-slate-300 space-y-1 list-disc list-inside">
+          <li>최대 길이: 5분 (300초)</li>
+          <li>커버곡 제작 및 스타일 전환 지원</li>
+          <li>권장 VRAM: 12GB 이상</li>
+        </ul>
+        <button id="toggleInstallYue2" class="w-full py-2.5 rounded-xl panel-soft hover:bg-white/10 text-xs font-black transition">
+          재설치 / 상태 확인
+        </button>
+      </div>
+
+      <div class="panel rounded-3xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-black">ACE Music V1 Flash</h3>
+            <p class="text-[11px] text-slate-400">최대 8분 생성 · 고속 생성 및 구간 인페인팅</p>
+          </div>
+          <span id="setupStatusAce" class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black">설치됨</span>
+        </div>
+        <ul class="text-xs text-slate-300 space-y-1 list-disc list-inside">
+          <li>최대 길이: 8분 (480초)</li>
+          <li>빠른 프리뷰와 커버곡 제작 지원</li>
+          <li>권장 VRAM: 8GB 이상</li>
+        </ul>
+        <button id="toggleInstallAce" class="w-full py-2.5 rounded-xl panel-soft hover:bg-white/10 text-xs font-black transition">
+          재설치 / 상태 확인
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== FIXED BOTTOM TRANSPORT BAR ==================== -->
+  <div class="fixed bottom-0 left-0 right-0 z-40 bg-[#0E1117]/95 backdrop-blur border-t border-white/10 px-4 py-3 no-print">
+    <div class="max-w-[1440px] mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="playScoreBtn" class="w-11 h-11 rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 hover:brightness-110 flex items-center justify-center text-slate-950 shadow-lg shrink-0 transition active:scale-95">
+          <i id="playScoreIcon" data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i>
+        </button>
+        <div class="min-w-0">
+          <div class="text-xs sm:text-sm font-black truncate" id="playerSongTitle">비 오는 밤의 시티팝</div>
+          <div class="text-[10px] text-slate-400 font-semibold truncate" id="playerStatusMeta">V1 (원본) · 피아노 미리 듣기 · 1 / 8마디</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="playSelectedBtn" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/35 text-amber-200 text-xs font-black items-center gap-1.5 transition">
+          <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+          선택 구간만 듣기
+        </button>
+        <button id="exportAbcBottom" class="hidden lg:inline-flex px-3 py-1.5 rounded-xl panel-soft hover:bg-white/10 text-xs font-extrabold items-center gap-1 transition">
+          ABC · MIDI · PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900 border border-white/20 text-white px-4 py-2 rounded-full text-xs font-extrabold shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
   <script>
     // =========================================================
-    // Music Theory & Data
+    // 1. CONSTANTS, SCALES, & INITIAL MELODY/CHORD DATA
     // =========================================================
-    const NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-    const KEY_SEMITONES = {
-      'C': 0, 'G': 7, 'D': 2, 'A': 9, 'E': 4, 'F': 5, 'Bb': 10, 'Eb': 3, 'Ab': 8,
-      'Am': 9, 'Em': 4, 'Dm': 2
-    };
-    const KEY_SIG_MAP = {
-      'C': { type: 'none', count: 0 }, 'Am': { type: 'none', count: 0 },
-      'G': { type: 'sharp', count: 1 }, 'Em': { type: 'sharp', count: 1 },
-      'D': { type: 'sharp', count: 2 }, 'A': { type: 'sharp', count: 3 }, 'E': { type: 'sharp', count: 4 },
-      'F': { type: 'flat', count: 1 }, 'Dm': { type: 'flat', count: 1 },
-      'Bb': { type: 'flat', count: 2 }, 'Eb': { type: 'flat', count: 3 }, 'Ab': { type: 'flat', count: 4 }
+    const NUM_MEASURES = 8;
+    const STEPS_PER_MEASURE = 4; // Quarter-note grid for crisp piano roll + staff
+    const TOTAL_STEPS = NUM_MEASURES * STEPS_PER_MEASURE; // 32 steps
+    const PITCH_ROWS = [72, 71, 69, 67, 65, 64, 62, 60]; // C5 down to C4 (C major diatonic)
+    const NOTE_LABELS = { 72: 'C5', 71: 'B4', 69: 'A4', 67: 'G4', 65: 'F4', 64: 'E4', 62: 'D4', 60: 'C4' };
+    const MIDI_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const MEASURE_LABELS = ['인트로', '인트로', '1절 A', '1절 B', '후렴 A', '후렴 B', '후렴 A\'', '아웃트로'];
+
+    const DEFAULT_MELODY = [
+      64, 67, 69, 67,  // M1
+      64, 62, 60, 62,  // M2
+      65, 69, 67, 65,  // M3
+      64, 67, 64, 60,  // M4
+      72, 71, 69, 67,  // M5 (Chorus A)
+      69, 71, 72, 67,  // M6 (Chorus B)
+      69, 67, 65, 64,  // M7
+      62, 64, 60, null // M8
+    ];
+
+    const MEASURE_CHORDS = [
+      [48, 52, 55], [57, 60, 64], [53, 57, 60], [55, 59, 62],
+      [48, 52, 55], [53, 57, 60], [55, 59, 62], [48, 52, 55]
+    ];
+
+    const SOUND_NAMES = {
+      piano: '따뜻한 피아노',
+      epiano: '일렉 피아노',
+      synth: '아날로그 신스',
+      guitar: '어쿠스틱 기타',
+      organ: '빈티지 오르간'
     };
 
-    // Guitar chord shapes: [E A D G B E] (-1 mute, 0 open, >0 fret)
-    const GUITAR_SHAPES = {
-      'C':   [-1, 3, 2, 0, 1, 0],
-      'G':   [3, 2, 0, 0, 0, 3],
-      'Am':  [-1, 0, 2, 2, 1, 0],
-      'Em':  [0, 2, 2, 0, 0, 0],
-      'F':   [1, 3, 3, 2, 1, 1],
-      'Dm7': [-1, -1, 0, 2, 1, 1],
-      'Dm':  [-1, -1, 0, 2, 3, 1],
-      'D':   [-1, -1, 0, 2, 3, 2],
-      'A':   [-1, 0, 2, 2, 2, 0],
-      'E':   [0, 2, 2, 1, 0, 0],
-      'Bb':  [-1, 1, 3, 3, 3, 1],
-      'Eb':  [-1, -1, 1, 3, 4, 3],
-      'Gm':  [3, 5, 5, 3, 3, 3],
-      'Cm':  [-1, 3, 5, 5, 4, 3],
-      'Bm':  [-1, 2, 4, 4, 3, 2],
-      'F#m': [2, 4, 4, 2, 2, 2],
-      'Ab':  [4, 6, 6, 5, 4, 4],
-    };
-
-    const CHORD_INTERVALS = {
-      '': [0, 4, 7], 'm': [0, 3, 7], '7': [0, 4, 7, 10], 'm7': [0, 3, 7, 10], 'maj7': [0, 4, 7, 11]
-    };
-
-    const SAMPLES = {
-      carol: {
-        title: '눈꽃이 춤추는 밤',
-        subtitle: '경쾌한 7080 팝록 크리스마스 캐롤',
-        baseKey: 'C',
-        bpm: 124,
-        perf: 'vocal',
-        lyrics: `[Verse 1]\n차가운 바람 끝에 반짝이는 불빛들\n거리마다 울려 퍼진 설레는 종소리\n\n[Chorus]\n랄랄라 눈꽃이 춤추는 이 밤에\n은빛 종소리 타고 달려가요`,
-        measures: [
-          { chord: 'C',   notes: [{m:64,d:0.5,s:'차'},{m:67,d:0.5,s:'가'},{m:72,d:1,s:'운'},{m:71,d:0.5,s:'바'},{m:69,d:0.5,s:'람'},{m:67,d:1,s:'끝에'}] },
-          { chord: 'G',   notes: [{m:67,d:0.5,s:'반'},{m:69,d:0.5,s:'짝'},{m:71,d:1,s:'이'},{m:69,d:0.5,s:'는'},{m:67,d:0.5,s:'불'},{m:64,d:1,s:'빛들'}] },
-          { chord: 'Am',  notes: [{m:69,d:0.5,s:'거'},{m:67,d:0.5,s:'리'},{m:64,d:1,s:'마'},{m:72,d:0.5,s:'다'},{m:71,d:0.5,s:'울'},{m:69,d:1,s:'려'}] },
-          { chord: 'Em',  notes: [{m:67,d:0.5,s:'퍼'},{m:64,d:0.5,s:'진'},{m:62,d:1,s:'설'},{m:64,d:1,s:'레'},{m:0,d:1,s:''}] },
-          { chord: 'F',   notes: [{m:65,d:0.5,s:'오'},{m:67,d:0.5,s:'랜'},{m:69,d:1,s:'친'},{m:72,d:1,s:'구'},{m:69,d:1,s:'처럼'}] },
-          { chord: 'C',   notes: [{m:67,d:0.5,s:'다'},{m:69,d:0.5,s:'정'},{m:67,d:1,s:'하'},{m:64,d:1,s:'게'},{m:0,d:1,s:''}] },
-          { chord: 'Dm7', notes: [{m:62,d:0.5,s:'지'},{m:64,d:0.5,s:'친'},{m:65,d:1,s:'어'},{m:69,d:0.5,s:'깨'},{m:67,d:0.5,s:'두'},{m:65,d:1,s:'드려'}] },
-          { chord: 'G',   notes: [{m:67,d:1,s:'웃'},{m:69,d:0.5,s:'어'},{m:71,d:0.5,s:'주'},{m:67,d:2,s:'네요'}] },
-          { chord: 'C',   notes: [{m:72,d:0.5,s:'랄'},{m:74,d:0.5,s:'랄'},{m:76,d:1,s:'라'},{m:79,d:1,s:'눈'},{m:76,d:1,s:'꽃이'}] },
-          { chord: 'G',   notes: [{m:74,d:0.5,s:'춤'},{m:76,d:0.5,s:'추'},{m:74,d:1,s:'는'},{m:71,d:1,s:'이'},{m:67,d:1,s:'밤에'}] },
-          { chord: 'Am',  notes: [{m:69,d:0.5,s:'은'},{m:71,d:0.5,s:'빛'},{m:72,d:1,s:'종'},{m:76,d:1,s:'소'},{m:72,d:1,s:'리'}] },
-          { chord: 'Em',  notes: [{m:71,d:0.5,s:'타'},{m:72,d:0.5,s:'고'},{m:71,d:1,s:'달'},{m:67,d:1,s:'려'},{m:0,d:1,s:''}] },
-          { chord: 'F',   notes: [{m:65,d:0.5,s:'지'},{m:67,d:0.5,s:'난'},{m:69,d:1,s:'일'},{m:72,d:1,s:'들'},{m:69,d:1,s:'모두'}] },
-          { chord: 'C',   notes: [{m:67,d:0.5,s:'다'},{m:69,d:0.5,s:'잊'},{m:67,d:1,s:'고'},{m:64,d:1,s:'서'},{m:0,d:1,s:''}] },
-          { chord: 'Dm7', notes: [{m:62,d:0.5,s:'오'},{m:65,d:0.5,s:'늘'},{m:69,d:1,s:'밤'},{m:67,d:1,s:'함'},{m:64,d:1,s:'께'}] },
-          { chord: 'C',   notes: [{m:72,d:2,s:'노'},{m:76,d:1,s:'래'},{m:72,d:1,s:'해요'}] },
-        ]
-      },
-      trio: {
-        title: '부드러운 피아노 삼중주',
-        subtitle: 'Gentle Piano Trio · 자동 채보 견본',
-        baseKey: 'Bb',
-        bpm: 72,
-        perf: 'instrumental',
-        lyrics: '',
-        measures: [
-          { chord: 'Bb',  notes: [{m:70,d:1,s:''},{m:74,d:1,s:''},{m:77,d:1,s:''},{m:74,d:1,s:''}] },
-          { chord: 'F',   notes: [{m:72,d:1.5,s:''},{m:70,d:0.5,s:''},{m:69,d:2,s:''}] },
-          { chord: 'Gm',  notes: [{m:67,d:1,s:''},{m:70,d:1,s:''},{m:74,d:1,s:''},{m:70,d:1,s:''}] },
-          { chord: 'Eb',  notes: [{m:75,d:1.5,s:''},{m:74,d:0.5,s:''},{m:72,d:2,s:''}] },
-          { chord: 'Bb',  notes: [{m:70,d:1,s:''},{m:72,d:1,s:''},{m:74,d:1,s:''},{m:77,d:1,s:''}] },
-          { chord: 'Eb',  notes: [{m:79,d:1,s:''},{m:77,d:1,s:''},{m:75,d:2,s:''}] },
-          { chord: 'F',   notes: [{m:74,d:1,s:''},{m:72,d:1,s:''},{m:70,d:1,s:''},{m:69,d:1,s:''}] },
-          { chord: 'Bb',  notes: [{m:70,d:4,s:''}] },
-        ]
-      },
-      ballad: {
-        title: '겨울 바다 멜로디',
-        subtitle: '서정적인 어쿠스틱 발라드',
-        baseKey: 'G',
-        bpm: 88,
-        perf: 'vocal',
-        lyrics: `[Verse 1]\n파도 소리 들리는 하얀 모래밭 위에\n우리의 기억들을 조용히 적어보네`,
-        measures: [
-          { chord: 'G',   notes: [{m:67,d:1,s:'파'},{m:71,d:1,s:'도'},{m:74,d:1,s:'소'},{m:71,d:1,s:'리'}] },
-          { chord: 'D',   notes: [{m:69,d:1,s:'들'},{m:71,d:1,s:'리'},{m:69,d:2,s:'는'}] },
-          { chord: 'Em',  notes: [{m:67,d:1,s:'하'},{m:64,d:1,s:'얀'},{m:67,d:1,s:'모'},{m:71,d:1,s:'래'}] },
-          { chord: 'C',   notes: [{m:72,d:1.5,s:'밭'},{m:71,d:0.5,s:'위'},{m:69,d:2,s:'에'}] },
-          { chord: 'G',   notes: [{m:67,d:1,s:'우'},{m:71,d:1,s:'리'},{m:74,d:1,s:'의'},{m:76,d:1,s:'기'}] },
-          { chord: 'D',   notes: [{m:74,d:1,s:'억'},{m:72,d:1,s:'들'},{m:71,d:2,s:'을'}] },
-          { chord: 'C',   notes: [{m:69,d:1,s:'조'},{m:71,d:1,s:'용'},{m:72,d:1,s:'히'},{m:69,d:1,s:'적'}] },
-          { chord: 'G',   notes: [{m:67,d:4,s:'네'}] },
-        ]
-      }
+    const PC_RECS = {
+      6: { engine: 'ace', title: 'ACE Music V1 Flash (양자화 경량)', desc: '6GB 이하 VRAM에서는 경량화된 ACE Flash 모델로 2~4분 곡을 안정적으로 생성하는 것을 권장합니다.' },
+      8: { engine: 'ace', title: 'ACE Music V1 Flash (표준 FP16)', desc: '8GB VRAM에서 가장 빠른 생성 속도와 최대 8분 길이 지원, 구간 재생성을 쾌적하게 이용할 수 있습니다.' },
+      12: { engine: 'yue2', title: 'YuE2 + ACE V1 Flash 병행 설치', desc: '12GB VRAM에서는 두 엔진을 모두 설치해 보컬 표현이 좋은 YuE2(5분)와 빠른 ACE Flash(8분)를 번갈아 쓰세요.' },
+      24: { engine: 'yue2', title: 'YuE2 풀모델 & ACE V1 Flash (최고 품질)', desc: '16~24GB+ VRAM에서는 두 엔진 모두 최고 품질 정밀도로 커버곡과 장편 음악을 빠르게 생성할 수 있습니다.' }
     };
 
     // =========================================================
-    // App State
+    // 2. APP STATE & VERSIONING
     // =========================================================
     const state = {
-      sampleKey: 'carol',
-      title: SAMPLES.carol.title,
-      subtitle: SAMPLES.carol.subtitle,
-      baseKey: SAMPLES.carol.baseKey,
-      targetKey: 'auto',
-      semitoneShift: 0,
-      bpm: SAMPLES.carol.bpm,
-      perf: 'vocal',
-      format: 'syllables',
-      inst: 'C',
-      chordForm: 'both',
-      lyrics: SAMPLES.carol.lyrics,
-      measures: JSON.parse(JSON.stringify(SAMPLES.carol.measures)),
+      engine: 'ace', // 'yue2' | 'ace'
+      coverMode: false,
+      title: '비 오는 밤의 시티팝',
+      bpm: 112,
+      durationSec: 200,
+      soundStyle: 'piano',
+      selStart: 4, // 0-indexed measure (M5)
+      selEnd: 5,   // 0-indexed measure (M6)
+      scoreView: 'roll', // 'roll' | 'staff' | 'both'
+      selectedVram: 12,
+      versions: [
+        {
+          id: 'v1',
+          label: 'V1 (원본)',
+          note: '초기 생성 곡 (ACE V1 Flash)',
+          soundStyle: 'piano',
+          engine: 'ace',
+          notes: [...DEFAULT_MELODY],
+          createdAt: '방금 전'
+        }
+      ],
+      activeVersionId: 'v1',
+      notes: [...DEFAULT_MELODY],
       isPlaying: false,
-      activeMeasureIdx: -1,
-      playTimers: [],
-      audioCtx: null
+      playStep: -1,
+      playOnlySelection: false
     };
 
-    // =========================================================
-    // Helpers: Transpose & Note Math
-    // =========================================================
-    function getEffectiveKey() {
-      const root = state.targetKey === 'auto' ? state.baseKey : state.targetKey;
-      const baseSemi = KEY_SEMITONES[state.baseKey] ?? 0;
-      const targetSemi = KEY_SEMITONES[root] ?? 0;
-      let delta = (targetSemi - baseSemi) + state.semitoneShift;
-      const finalSemi = ((baseSemi + delta) % 12 + 12) % 12;
-      const isMinor = root.endsWith('m');
-      let keyName = NOTE_NAMES[finalSemi] + (isMinor ? 'm' : '');
-      if (!KEY_SIG_MAP[keyName]) keyName = NOTE_NAMES[finalSemi];
-      return { keyName, delta };
+    let audioCtx = null;
+    let playTimer = null;
+
+    function midiToFreq(m) {
+      return 440 * Math.pow(2, (m - 69) / 12);
     }
 
-    function getInstOffset() {
-      if (state.inst === 'Bb') return 2;
-      if (state.inst === 'Eb') return 9;
-      return 0;
-    }
-
-    function transposeChord(chordStr, semitones) {
-      if (!chordStr) return '';
-      const m = chordStr.match(/^([A-G][#b]?)(.*)$/);
-      if (!m) return chordStr;
-      const mapIdx = { 'C':0,'C#':1,'Db':1,'D':2,'D#':3,'Eb':3,'E':4,'F':5,'F#':6,'Gb':6,'G':7,'G#':8,'Ab':8,'A':9,'A#':10,'Bb':10,'B':11 };
-      const idx = mapIdx[m[1]] ?? 0;
-      const next = ((idx + semitones) % 12 + 12) % 12;
-      return NOTE_NAMES[next] + m[2];
-    }
-
-    function midiToStep(midi) {
-      // Diatonic step from C4 (0 = C4, 1 = D4, ...)
-      const oct = Math.floor(midi / 12) - 5; // C4 = 60 -> oct 0
-      const pc = midi % 12;
-      const pcToStep = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
-      const isAcc = [false, true, false, true, false, false, true, false, true, false, true, false][pc];
-      return { step: oct * 7 + pcToStep[pc], isAcc };
-    }
-
-    function parseChordTones(chordStr) {
-      const m = chordStr.match(/^([A-G][#b]?)(.*)$/);
-      if (!m) return [0, 4, 7];
-      const mapIdx = { 'C':0,'C#':1,'Db':1,'D':2,'D#':3,'Eb':3,'E':4,'F':5,'F#':6,'Gb':6,'G':7,'G#':8,'Ab':8,'A':9,'A#':10,'Bb':10,'B':11 };
-      const root = mapIdx[m[1]] ?? 0;
-      const qual = CHORD_INTERVALS[m[2]] ? m[2] : (m[2].includes('m') ? 'm' : '');
-      return CHORD_INTERVALS[qual].map(i => (root + i) % 12);
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
     }
 
     function showToast(msg) {
-      const t = document.getElementById('toast');
-      document.getElementById('toast-msg').textContent = msg;
-      t.classList.remove('hidden');
-      clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.add('hidden'), 2800);
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2200);
     }
 
-    // =========================================================
-    // Client-Side Web Audio Analyzer (Real MP3/WAV Analysis)
-    // =========================================================
-    async function analyzeUploadedAudio(file) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AudioCtx();
-      const buf = await file.arrayBuffer();
-      const audioBuf = await ctx.decodeAudioData(buf);
-      const data = audioBuf.getChannelData(0);
-      const sr = audioBuf.sampleRate;
+    // Play a note using the selected soundStyle
+    function playNote(midi, duration = 0.45, gainAmp = 0.24, styleOverride = null) {
+      const ctx = ensureAudio();
+      if (!ctx || !midi) return;
+      const style = styleOverride || state.soundStyle;
+      const now = ctx.currentTime;
+      const freq = midiToFreq(midi);
 
-      // 1. Estimate BPM via energy onset envelope (first 25s)
-      const maxSamples = Math.min(data.length, sr * 25);
-      const hop = Math.floor(sr / 100); // 10ms frames
-      const env = [];
-      for (let i = 0; i < maxSamples - hop; i += hop) {
-        let sum = 0;
-        for (let j = 0; j < hop; j++) sum += Math.abs(data[i + j]);
-        env.push(sum / hop);
-      }
-      // Autocorrelation for 70-160 BPM
-      let bestBpm = 120, bestCorr = -1;
-      for (let bpm = 70; bpm <= 160; bpm += 2) {
-        const lag = Math.round((60 / bpm) * 100);
-        let corr = 0;
-        for (let i = 0; i < env.length - lag; i++) corr += env[i] * env[i + lag];
-        if (corr > bestCorr) { bestCorr = corr; bestBpm = bpm; }
-      }
-
-      // 2. Extract 8-measure melody via autocorrelation pitch detection
-      const beatSec = 60 / bestBpm;
-      const totalMeasures = Math.min(12, Math.max(4, Math.floor(audioBuf.duration / (beatSec * 4))));
-      const measures = [];
-      const pcCounts = new Array(12).fill(0);
-
-      for (let mIdx = 0; mIdx < totalMeasures; mIdx++) {
-        const notes = [];
-        for (let b = 0; b < 4; b++) {
-          const startSample = Math.floor(((mIdx * 4 + b) * beatSec) * sr);
-          const winLen = Math.min(2048, data.length - startSample);
-          let midi = 0;
-          if (winLen >= 1024) {
-            const slice = data.subarray(startSample, startSample + winLen);
-            let rms = 0;
-            for (let k = 0; k < slice.length; k++) rms += slice[k] * slice[k];
-            rms = Math.sqrt(rms / slice.length);
-            if (rms > 0.015) {
-              // Simple autocorrelation pitch (100Hz - 700Hz)
-              const minLag = Math.floor(sr / 700);
-              const maxLag = Math.floor(sr / 100);
-              let bestLag = 0, maxAc = 0;
-              for (let lag = minLag; lag <= maxLag && lag < slice.length / 2; lag++) {
-                let ac = 0;
-                for (let j = 0; j < slice.length - lag; j++) ac += slice[j] * slice[j + lag];
-                if (ac > maxAc) { maxAc = ac; bestLag = lag; }
-              }
-              if (bestLag > 0) {
-                const freq = sr / bestLag;
-                midi = Math.round(69 + 12 * Math.log2(freq / 440));
-                midi = Math.max(55, Math.min(81, midi));
-                pcCounts[midi % 12]++;
-              }
-            }
-          }
-          notes.push({ m: midi, d: 1, s: '' });
-        }
-        // Pick chord from dominant pitch class in measure
-        const voiced = notes.filter(n => n.m > 0);
-        const chordRoot = voiced.length ? NOTE_NAMES[voiced[0].m % 12] : 'C';
-        measures.push({ chord: chordRoot, notes });
-      }
-
-      // Dominant pitch class -> key
-      let topPc = 0;
-      for (let i = 1; i < 12; i++) if (pcCounts[i] > pcCounts[topPc]) topPc = i;
-      const detectedKey = NOTE_NAMES[topPc];
-      ctx.close();
-
-      return {
-        title: file.name.replace(/\.[^/.]+$/, ''),
-        subtitle: '오디오 직접 분석 채보',
-        baseKey: KEY_SIG_MAP[detectedKey] ? detectedKey : 'C',
-        bpm: bestBpm,
-        measures
-      };
-    }
-
-    // =========================================================
-    // SVG Chord Diagrams (Guitar & Piano)
-    // =========================================================
-    function renderGuitarDiagramSVG(chordName) {
-      const frets = GUITAR_SHAPES[chordName] || GUITAR_SHAPES[chordName.replace(/7|maj7/, '')] || [-1, 0, 2, 2, 1, 0];
-      const W = 72, H = 84;
-      let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="mx-auto">`;
-      svg += `<text x="36" y="12" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${chordName}</text>`;
-      const x0 = 12, y0 = 24, cw = 9.5, ch = 12;
-      svg += `<line x1="${x0}" y1="${y0}" x2="${x0 + cw * 5}" y2="${y0}" stroke="#0f172a" stroke-width="2.5"/>`;
-      for (let r = 1; r <= 4; r++) {
-        svg += `<line x1="${x0}" y1="${y0 + r * ch}" x2="${x0 + cw * 5}" y2="${y0 + r * ch}" stroke="#cbd5e1" stroke-width="1"/>`;
-      }
-      for (let s = 0; s < 6; s++) {
-        const x = x0 + s * cw;
-        svg += `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y0 + ch * 4}" stroke="#94a3b8" stroke-width="1"/>`;
-        const f = frets[s];
-        if (f === -1) {
-          svg += `<text x="${x}" y="${y0 - 4}" text-anchor="middle" font-size="8" fill="#64748b">×</text>`;
-        } else if (f === 0) {
-          svg += `<circle cx="${x}" cy="${y0 - 6}" r="2.5" fill="none" stroke="#475569" stroke-width="1"/>`;
-        } else if (f <= 4) {
-          svg += `<circle cx="${x}" cy="${y0 + (f - 0.5) * ch}" r="3.4" fill="#4f46e5"/>`;
-        }
-      }
-      svg += `</svg>`;
-      return svg;
-    }
-
-    function renderPianoDiagramSVG(chordName) {
-      const tones = parseChordTones(chordName);
-      const W = 94, H = 56;
-      const whites = [0, 2, 4, 5, 7, 9, 11];
-      const blacks = [{pc:1, x:8.5}, {pc:3, x:21.5}, {pc:6, x:47.5}, {pc:8, x:60.5}, {pc:10, x:73.5}];
-      let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" class="mx-auto">`;
-      svg += `<text x="47" y="11" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">${chordName}</text>`;
-      whites.forEach((pc, idx) => {
-        const active = tones.includes(pc);
-        svg += `<rect x="${2 + idx * 13}" y="16" width="12.5" height="36" rx="1.5" fill="${active ? '#e0e7ff' : '#ffffff'}" stroke="#64748b" stroke-width="0.9"/>`;
-        if (active) svg += `<circle cx="${8.25 + idx * 13}" cy="44" r="2.8" fill="#4f46e5"/>`;
-      });
-      blacks.forEach(b => {
-        const active = tones.includes(b.pc);
-        svg += `<rect x="${2 + b.x}" y="16" width="8" height="22" rx="1" fill="${active ? '#4f46e5' : '#1e293b'}"/>`;
-        if (active) svg += `<circle cx="${6 + b.x}" cy="33" r="2" fill="#ffffff"/>`;
-      });
-      svg += `</svg>`;
-      return svg;
-    }
-
-    // =========================================================
-    // A4 Vector Score Renderer
-    // =========================================================
-    function renderScore() {
-      const { keyName, delta } = getEffectiveKey();
-      const instOffset = getInstOffset();
-      const writtenShift = delta + instOffset;
-      const displayKey = transposeChord(state.baseKey, writtenShift);
-      const sig = KEY_SIG_MAP[displayKey] || { type: 'none', count: 0 };
-
-      // Update header metadata
-      document.getElementById('meta-key').textContent = `${keyName} (${state.inst}악보)`;
-      document.getElementById('meta-bpm').textContent = `♩ = ${state.bpm}`;
-      document.getElementById('meta-bars').textContent = state.measures.length;
-      document.getElementById('lbl-semi').textContent = `${state.semitoneShift > 0 ? '+' : ''}${state.semitoneShift} 반음`;
-      document.getElementById('capo-hint').textContent = state.inst === 'C'
-        ? `추천 카포: ${keyName === 'C' || keyName === 'G' || keyName === 'D' ? 'Capo 없음 (오픈 코드 연주 적합)' : 'Capo 1~3 프렛 활용 권장'}`
-        : `${state.inst} 이조악기 기보 적용 중 (콘서트 피치 ${keyName} 유지)`;
-
-      const sheet = document.getElementById('score-sheet');
-      const uniqueChords = [];
-      state.measures.forEach(m => {
-        const tc = transposeChord(m.chord, writtenShift);
-        if (tc && !uniqueChords.includes(tc)) uniqueChords.push(tc);
-      });
-
-      let html = `
-        <div class="border-b border-slate-200 pb-4 mb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-          <div>
-            <div class="text-[11px] font-semibold tracking-widest text-indigo-600 uppercase">SPECIMEN · ${state.perf === 'vocal' ? '보컬 리드시트' : '연주곡 악보'} · ${state.inst} 기보</div>
-            <h3 class="serif-title text-2xl sm:text-3xl font-bold text-slate-900 mt-1">${escapeHtml(state.title || '제목 없음')}</h3>
-            <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(state.subtitle || '')}</p>
-          </div>
-          <div class="text-right text-xs text-slate-600 space-y-0.5 shrink-0">
-            <div><span class="font-semibold text-slate-900">${displayKey}</span> · 4/4 · <span class="font-semibold">♩ = ${state.bpm}</span></div>
-            <div class="text-[11px] text-slate-400">악보 스튜디오 · A4 벡터 조판</div>
-          </div>
-        </div>
-      `;
-
-      // Chord Form Diagrams
-      if (state.chordForm !== 'none' && uniqueChords.length > 0) {
-        html += `<div class="mb-6 p-3 rounded-xl bg-slate-50 border border-slate-200">
-          <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">사용 코드폼 (${uniqueChords.slice(0, 8).join(' · ')})</div>
-          <div class="flex flex-wrap gap-3">`;
-        uniqueChords.slice(0, 8).forEach(ch => {
-          html += `<div class="bg-white border border-slate-200 rounded-lg px-2 py-1.5 flex items-center gap-1">`;
-          if (state.chordForm === 'guitar' || state.chordForm === 'both') html += renderGuitarDiagramSVG(ch);
-          if (state.chordForm === 'piano' || state.chordForm === 'both') html += renderPianoDiagramSVG(ch);
-          html += `</div>`;
-        });
-        html += `</div></div>`;
-      }
-
-      // Staff Systems (4 measures per system)
-      const perSys = 4;
-      const systems = Math.ceil(state.measures.length / perSys);
-      const isGrand = state.format === 'piano_grand';
-      const showSyllables = state.format === 'syllables' && state.perf === 'vocal';
-      const sysHeight = isGrand ? 175 : (showSyllables ? 115 : 98);
-      const svgW = 740;
-      const svgH = systems * sysHeight + 20;
-
-      let svg = `<svg viewBox="0 0 ${svgW} ${svgH}" class="w-full h-auto select-none">`;
-      for (let s = 0; s < systems; s++) {
-        const yBase = 34 + s * sysHeight;
-        const xStart = 18;
-        const clefW = 54;
-        const measW = (svgW - xStart - clefW - 14) / perSys;
-
-        // Draw 5 staff lines (Treble)
-        for (let l = 0; l < 5; l++) {
-          const ly = yBase + l * 8;
-          svg += `<line x1="${xStart}" y1="${ly}" x2="${svgW - 14}" y2="${ly}" stroke="#334155" stroke-width="0.9"/>`;
-        }
-        // Treble Clef & Time Sig
-        svg += `<text x="${xStart + 4}" y="${yBase + 29}" font-size="34" fill="#0f172a" font-family="serif">𝄞</text>`;
-        if (s === 0) {
-          svg += `<text x="${xStart + 34}" y="${yBase + 15}" font-size="14" font-weight="700" fill="#0f172a">4</text>`;
-          svg += `<text x="${xStart + 34}" y="${yBase + 31}" font-size="14" font-weight="700" fill="#0f172a">4</text>`;
-        }
-        // Key sig indicator
-        for (let k = 0; k < Math.min(sig.count, 3); k++) {
-          svg += `<text x="${xStart + 25 + k * 5}" y="${yBase + 10 + (k % 2) * 8}" font-size="11" fill="#0f172a">${sig.type === 'sharp' ? '♯' : '♭'}</text>`;
-        }
-
-        // Grand Staff Bass Clef
-        const yBass = yBase + 66;
-        if (isGrand) {
-          svg += `<line x1="${xStart}" y1="${yBase}" x2="${xStart}" y2="${yBass + 32}" stroke="#0f172a" stroke-width="1.6"/>`;
-          for (let l = 0; l < 5; l++) {
-            const ly = yBass + l * 8;
-            svg += `<line x1="${xStart}" y1="${ly}" x2="${svgW - 14}" y2="${ly}" stroke="#334155" stroke-width="0.9"/>`;
-          }
-          svg += `<text x="${xStart + 4}" y="${yBass + 24}" font-size="26" fill="#0f172a" font-family="serif">𝄢</text>`;
-        }
-
-        // Measures
-        for (let m = 0; m < perSys; m++) {
-          const mIdx = s * perSys + m;
-          if (mIdx >= state.measures.length) break;
-          const meas = state.measures[mIdx];
-          const mx = xStart + clefW + m * measW;
-
-          // Active playhead highlight
-          if (state.activeMeasureIdx === mIdx) {
-            svg += `<rect x="${mx}" y="${yBase - 14}" width="${measW}" height="${isGrand ? 120 : 62}" rx="4" class="active-measure"/>`;
-          }
-
-          // Measure number & Chord symbol
-          svg += `<text x="${mx + 3}" y="${yBase - 22}" font-size="9" fill="#94a3b8">${mIdx + 1}</text>`;
-          const tChord = transposeChord(meas.chord, writtenShift);
-          svg += `<text x="${mx + 6}" y="${yBase - 11}" font-size="11" font-weight="700" fill="#4f46e5">${tChord}</text>`;
-
-          // Barline
-          svg += `<line x1="${mx + measW}" y1="${yBase}" x2="${mx + measW}" y2="${isGrand ? yBass + 32 : yBase + 32}" stroke="#334155" stroke-width="${mIdx === state.measures.length - 1 ? 2.2 : 1}"/>`;
-
-          // Notes inside measure
-          let curBeat = 0;
-          meas.notes.forEach(n => {
-            const nx = mx + 14 + (curBeat / 4) * (measW - 22);
-            if (n.m === 0) {
-              // Rest
-              svg += `<text x="${nx}" y="${yBase + 22}" font-size="16" fill="#64748b">𝄽</text>`;
-            } else {
-              const writtenMidi = n.m + writtenShift;
-              const { step, isAcc } = midiToStep(writtenMidi);
-              // E4 is step 2 -> bottom line yBase + 32. Each step = 4px up
-              const ny = yBase + 32 - (step - 2) * 4;
-              // Ledger lines
-              if (step <= 0) {
-                svg += `<line x1="${nx - 7}" y1="${yBase + 40}" x2="${nx + 7}" y2="${yBase + 40}" stroke="#334155" stroke-width="0.9"/>`;
-              }
-              if (step >= 12) {
-                svg += `<line x1="${nx - 7}" y1="${yBase - 8}" x2="${nx + 7}" y2="${yBase - 8}" stroke="#334155" stroke-width="0.9"/>`;
-              }
-              if (isAcc) {
-                svg += `<text x="${nx - 11}" y="${ny + 3.5}" font-size="10" fill="#0f172a">♯</text>`;
-              }
-              const isHalfOrWhole = n.d >= 2;
-              svg += `<ellipse cx="${nx}" cy="${ny}" rx="4.4" ry="3.2" transform="rotate(-18 ${nx} ${ny})" fill="${n.d >= 4 ? 'none' : (isHalfOrWhole ? '#ffffff' : '#0f172a')}" stroke="#0f172a" stroke-width="1.3"/>`;
-              if (n.d < 4) {
-                const stemUp = step < 6;
-                const sx = stemUp ? nx + 3.8 : nx - 3.8;
-                const sy2 = stemUp ? ny - 22 : ny + 22;
-                svg += `<line x1="${sx}" y1="${ny}" x2="${sx}" y2="${sy2}" stroke="#0f172a" stroke-width="1.1"/>`;
-                if (n.d <= 0.5) {
-                  svg += `<path d="M${sx},${sy2} q5,4 4,9" fill="none" stroke="#0f172a" stroke-width="1.2"/>`;
-                }
-              }
-              if (showSyllables && n.s) {
-                svg += `<text x="${nx}" y="${yBase + 56}" text-anchor="middle" font-size="10" font-weight="500" fill="#1e293b">${escapeHtml(n.s)}</text>`;
-              }
-            }
-            curBeat += n.d;
-          });
-
-          // Bass clef whole/half chord root in grand staff mode
-          if (isGrand) {
-            svg += `<ellipse cx="${mx + 18}" cy="${yBass + 16}" rx="5" ry="3.4" fill="#ffffff" stroke="#0f172a" stroke-width="1.4"/>`;
-            svg += `<ellipse cx="${mx + 18 + measW * 0.45}" cy="${yBass + 16}" rx="5" ry="3.4" fill="#ffffff" stroke="#0f172a" stroke-width="1.4"/>`;
-          }
-        }
-      }
-      svg += `</svg>`;
-      html += `<div class="overflow-x-auto">${svg}</div>`;
-
-      // 2-column Lyrics Page if selected
-      if (state.format === 'lyrics_page' && state.lyrics.trim()) {
-        const lines = state.lyrics.split('\n');
-        const mid = Math.ceil(lines.length / 2);
-        html += `<div class="mt-6 pt-5 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs leading-relaxed text-slate-700">
-          <div class="whitespace-pre-line">${escapeHtml(lines.slice(0, mid).join('\n'))}</div>
-          <div class="whitespace-pre-line">${escapeHtml(lines.slice(mid).join('\n'))}</div>
-        </div>`;
-      }
-
-      sheet.innerHTML = html;
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
-
-    // =========================================================
-    // Web Audio Playback
-    // =========================================================
-    function stopPlayback() {
-      state.playTimers.forEach(t => clearTimeout(t));
-      state.playTimers = [];
-      state.isPlaying = false;
-      state.activeMeasureIdx = -1;
-      document.getElementById('play-label').textContent = '악보 재생';
-      renderScore();
-    }
-
-    function playScore() {
-      if (state.isPlaying) { stopPlayback(); return; }
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!state.audioCtx) state.audioCtx = new AudioCtx();
-      if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
-
-      const ctx = state.audioCtx;
-      const { delta } = getEffectiveKey();
-      const beatSec = 60 / state.bpm;
-      state.isPlaying = true;
-      document.getElementById('play-label').textContent = '정지';
-
-      let curSec = 0.05;
-      state.measures.forEach((meas, mIdx) => {
-        const measStartMs = curSec * 1000;
-        state.playTimers.push(setTimeout(() => {
-          state.activeMeasureIdx = mIdx;
-          renderScore();
-        }, measStartMs));
-
-        // Soft chord pad on beat 1
-        const tones = parseChordTones(transposeChord(meas.chord, delta));
-        tones.forEach(pc => {
-          scheduleTone(ctx, ctx.currentTime + curSec, 48 + pc, beatSec * 3.6, 0.045, 'triangle');
-        });
-
-        // Melody notes
-        let bOff = 0;
-        meas.notes.forEach(n => {
-          if (n.m > 0) {
-            scheduleTone(ctx, ctx.currentTime + curSec + bOff * beatSec, n.m + delta, n.d * beatSec * 0.9, 0.16, 'sine');
-          }
-          bOff += n.d;
-        });
-        curSec += 4 * beatSec;
-      });
-
-      state.playTimers.push(setTimeout(stopPlayback, curSec * 1000 + 200));
-    }
-
-    function scheduleTone(ctx, when, midi, dur, vol, type) {
       const osc = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
       const gain = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(440 * Math.pow(2, (midi - 69) / 12), when);
-      gain.gain.setValueAtTime(0.001, when);
-      gain.gain.linearRampToValueAtTime(vol, when + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001, when + Math.max(0.05, dur));
-      osc.connect(gain);
+      const g2 = ctx.createGain();
+
+      if (style === 'piano') {
+        osc.type = 'triangle';
+        osc2.type = 'sine';
+        osc2.frequency.value = freq * 2;
+        g2.gain.value = 0.25;
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(2600, now);
+        filter.frequency.exponentialRampToValueAtTime(750, now + duration);
+      } else if (style === 'epiano') {
+        osc.type = 'sine';
+        osc2.type = 'triangle';
+        osc2.frequency.value = freq * 2;
+        g2.gain.value = 0.18;
+        filter.type = 'lowpass';
+        filter.frequency.value = 1800;
+      } else if (style === 'synth') {
+        osc.type = 'sawtooth';
+        osc2.type = 'square';
+        osc2.frequency.value = freq * 1.005;
+        g2.gain.value = 0.22;
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(3200, now);
+        filter.frequency.exponentialRampToValueAtTime(600, now + duration);
+      } else if (style === 'guitar') {
+        osc.type = 'triangle';
+        osc2.type = 'sawtooth';
+        osc2.frequency.value = freq;
+        g2.gain.value = 0.22;
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(3400, now);
+        filter.frequency.exponentialRampToValueAtTime(420, now + duration * 0.7);
+      } else {
+        // organ
+        osc.type = 'sine';
+        osc2.type = 'sine';
+        osc2.frequency.value = freq * 1.5;
+        g2.gain.value = 0.3;
+        filter.type = 'lowpass';
+        filter.frequency.value = 2200;
+      }
+
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(gainAmp, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+      osc.connect(filter);
+      osc2.connect(g2);
+      g2.connect(filter);
+      filter.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(when);
-      osc.stop(when + dur + 0.03);
+
+      osc.start(now);
+      osc2.start(now);
+      osc.stop(now + duration + 0.04);
+      osc2.stop(now + duration + 0.04);
+    }
+
+    // Create a new preserved version snapshot
+    function pushVersion(note, customNotes = null, customSound = null) {
+      const nextNum = state.versions.length + 1;
+      const newNotes = customNotes ? [...customNotes] : [...state.notes];
+      const sound = customSound || state.soundStyle;
+      const id = 'v' + Date.now();
+      state.notes = newNotes;
+      state.soundStyle = sound;
+      document.getElementById('soundStyleSelect').value = sound;
+
+      state.versions.unshift({
+        id,
+        label: `V${nextNum}`,
+        note,
+        soundStyle: sound,
+        engine: state.engine,
+        notes: [...newNotes],
+        createdAt: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+      });
+      state.activeVersionId = id;
+      renderAll();
+    }
+
+    function generateMeasureNotes(styleSeed = 0) {
+      const scale = [60, 62, 64, 65, 67, 69, 71, 72];
+      const out = [];
+      let prevIdx = Math.floor(Math.random() * 5) + 2;
+      for (let i = 0; i < STEPS_PER_MEASURE; i++) {
+        const jump = Math.floor(Math.random() * 5) - 2 + (styleSeed % 2);
+        prevIdx = Math.max(0, Math.min(scale.length - 1, prevIdx + jump));
+        out.push(Math.random() < 0.08 && i === 3 ? null : scale[prevIdx]);
+      }
+      return out;
     }
 
     // =========================================================
-    // Real Exports: MusicXML (.musicxml) & Binary MIDI (.mid)
+    // 3. REAL FILE EXPORTS: ABC, BINARY MIDI (.mid), PDF (Print)
     // =========================================================
-    function downloadBlob(blob, filename) {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    }
-
-    function exportMusicXML() {
-      const { delta } = getEffectiveKey();
-      const writtenShift = delta + getInstOffset();
-      const steps = ['C','C','D','E','E','F','F','G','G','A','A','B'];
-      const alters = [0, 1, 0, -1, 0, 0, 1, 0, 1, 0, -1, 0];
-
-      let xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtd/partwise.dtd">\n<score-partwise version="3.1">\n  <work><work-title>${escapeHtml(state.title)}</work-title></work>\n  <part-list><score-part id="P1"><part-name>Melody</part-name></score-part></part-list>\n  <part id="P1">\n`;
-      state.measures.forEach((meas, idx) => {
-        xml += `    <measure number="${idx + 1}">\n`;
-        if (idx === 0) {
-          xml += `      <attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>\n`;
-          xml += `      <direction placement="above"><sound tempo="${state.bpm}"/></direction>\n`;
+    function buildAbcText() {
+      const abcMap = { 60: 'C', 62: 'D', 64: 'E', 65: 'F', 67: 'G', 69: 'A', 71: 'B', 72: 'c' };
+      let body = '';
+      for (let m = 0; m < NUM_MEASURES; m++) {
+        let bar = '';
+        for (let s = 0; s < STEPS_PER_MEASURE; s++) {
+          const midi = state.notes[m * STEPS_PER_MEASURE + s];
+          bar += (midi ? abcMap[midi] || 'C' : 'z') + ' ';
         }
-        meas.notes.forEach(n => {
-          const dur = Math.max(1, Math.round(n.d * 4));
-          if (n.m === 0) {
-            xml += `      <note><rest/><duration>${dur}</duration><type>quarter</type></note>\n`;
-          } else {
-            const wm = n.m + writtenShift;
-            const pc = ((wm % 12) + 12) % 12;
-            const oct = Math.floor(wm / 12) - 1;
-            xml += `      <note><pitch><step>${steps[pc]}</step>${alters[pc] ? `<alter>${alters[pc]}</alter>` : ''}<octave>${oct}</octave></pitch><duration>${dur}</duration><type>${n.d >= 2 ? 'half' : (n.d <= 0.5 ? 'eighth' : 'quarter')}</type>${n.s ? `<lyric><text>${escapeHtml(n.s)}</text></lyric>` : ''}</note>\n`;
-          }
-        });
-        xml += `    </measure>\n`;
-      });
-      xml += `  </part>\n</score-partwise>`;
-      downloadBlob(new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' }), `${state.title || 'score'}.musicxml`);
-      showToast('MusicXML (.musicxml) 파일을 내보냈습니다.');
+        body += bar.trim() + ' | ';
+        if (m === 3) body += '\n';
+      }
+      return `X:1\nT:${state.title}\nM:4/4\nL:1/4\nQ:1/4=${state.bpm}\nK:C\n${body}\n`;
     }
 
-    function exportMIDI() {
-      const { delta } = getEffectiveKey();
-      const tpq = 480;
-      const tempoUs = Math.round(60000000 / state.bpm);
-      const encVar = v => {
-        const b = [v & 0x7f];
-        v >>= 7;
-        while (v) { b.push((v & 0x7f) | 0x80); v >>= 7; }
-        return b.reverse();
-      };
-      const events = [[0, [0xff, 0x51, 0x03, (tempoUs >> 16) & 0xff, (tempoUs >> 8) & 0xff, tempoUs & 0xff]]];
-      let tick = 0;
-      state.measures.forEach(meas => {
-        meas.notes.forEach(n => {
-          const durT = Math.round(n.d * tpq);
-          if (n.m > 0) {
-            const note = Math.max(24, Math.min(108, n.m + delta));
-            events.push([tick, [0x90, note, 96]]);
-            events.push([tick + Math.round(durT * 0.9), [0x80, note, 0]]);
-          }
-          tick += durT;
-        });
-      });
-      events.sort((a, b) => a[0] - b[0]);
-      const trk = [];
-      let last = 0;
-      events.forEach(([t, msg]) => {
-        trk.push(...encVar(t - last), ...msg);
-        last = t;
-      });
-      trk.push(0x00, 0xff, 0x2f, 0x00);
-      const len = trk.length;
-      const bytes = new Uint8Array([
-        0x4d,0x54,0x68,0x64, 0,0,0,6, 0,0, 0,1, (tpq>>8)&0xff, tpq&0xff,
-        0x4d,0x54,0x72,0x6b, (len>>24)&0xff, (len>>16)&0xff, (len>>8)&0xff, len&0xff,
-        ...trk
-      ]);
-      downloadBlob(new Blob([bytes], { type: 'audio/midi' }), `${state.title || 'score'}.mid`);
-      showToast('MIDI (.mid) 파일을 내보냈습니다.');
+    function downloadAbc() {
+      const txt = buildAbcText();
+      const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${safeFileName()}.abc`;
+      a.click();
+      showToast('ABC 악보(.abc) 파일을 저장했어요!');
     }
 
-    // =========================================================
-    // Event Wiring
-    // =========================================================
-    function loadSample(key) {
-      stopPlayback();
-      const s = SAMPLES[key];
-      state.sampleKey = key;
-      state.title = s.title;
-      state.subtitle = s.subtitle;
-      state.baseKey = s.baseKey;
-      state.bpm = s.bpm;
-      state.perf = s.perf;
-      state.lyrics = s.lyrics;
-      state.targetKey = 'auto';
-      state.semitoneShift = 0;
-      state.measures = JSON.parse(JSON.stringify(s.measures));
-
-      document.getElementById('inp-title').value = state.title;
-      document.getElementById('inp-subtitle').value = state.subtitle;
-      document.getElementById('inp-bpm').value = state.bpm;
-      document.getElementById('inp-lyrics').value = state.lyrics;
-      document.getElementById('sel-target-key').value = 'auto';
-      updateToggleButtons();
-      renderScore();
-      showToast(`'${s.title}' 샘플을 불러왔습니다.`);
+    // Pure JS Standard MIDI File (SMF Format 0) binary builder
+    function writeVarLen(value) {
+      let buffer = value & 0x7f;
+      const bytes = [];
+      while ((value >>= 7)) {
+        buffer <<= 8;
+        buffer |= ((value & 0x7f) | 0x80);
+      }
+      while (true) {
+        bytes.push(buffer & 0xff);
+        if (buffer & 0x80) buffer >>= 8;
+        else break;
+      }
+      return bytes;
     }
 
-    function updateToggleButtons() {
-      document.querySelectorAll('.perf-btn').forEach(b => {
-        const active = b.dataset.perf === state.perf;
-        b.className = `perf-btn px-3 py-2 rounded-lg border text-xs ${active ? 'font-semibold border-indigo-600 bg-indigo-50 text-indigo-700' : 'font-medium border-slate-200 text-slate-700 hover:bg-slate-50'}`;
-      });
-      document.querySelectorAll('.fmt-btn').forEach(b => {
-        const active = b.dataset.format === state.format;
-        b.className = `fmt-btn px-3 py-2 rounded-lg border text-xs ${active ? 'font-semibold border-indigo-600 bg-indigo-50 text-indigo-700' : 'font-medium border-slate-200 text-slate-700 hover:bg-slate-50'}`;
-      });
-      document.querySelectorAll('.inst-btn').forEach(b => {
-        const active = b.dataset.inst === state.inst;
-        b.className = `inst-btn py-1.5 rounded-lg border text-xs ${active ? 'font-semibold border-indigo-600 bg-indigo-50 text-indigo-700' : 'font-medium border-slate-200 text-slate-700'}`;
-      });
-    }
-
-    function runSimulatedProgress(onDone) {
-      const wrap = document.getElementById('progress-wrap');
-      const bar = document.getElementById('progress-bar');
-      const stage = document.getElementById('progress-stage');
-      const pct = document.getElementById('progress-pct');
-      wrap.classList.remove('hidden');
-      const steps = [
-        [25, '오디오 분석 중...'],
-        [55, '선율 · 화성 추출 중...'],
-        [85, '벡터 악보 조판 중...'],
-        [100, '조판 완료!']
+    function downloadMidi() {
+      const ticksPerBeat = 480;
+      const tempoMicro = Math.round(60000000 / state.bpm);
+      const trackEvents = [
+        // Tempo meta event
+        0x00, 0xff, 0x51, 0x03,
+        (tempoMicro >> 16) & 0xff,
+        (tempoMicro >> 8) & 0xff,
+        tempoMicro & 0xff
       ];
-      let i = 0;
-      const tick = () => {
-        const [p, txt] = steps[i++];
-        bar.style.width = p + '%';
-        pct.textContent = p + '%';
-        stage.textContent = txt;
-        if (i < steps.length) setTimeout(tick, 180);
-        else setTimeout(() => { wrap.classList.add('hidden'); onDone(); }, 250);
-      };
-      tick();
+
+      let restTicks = 0;
+      state.notes.forEach(midi => {
+        if (!midi) {
+          restTicks += ticksPerBeat;
+          return;
+        }
+        // Note On
+        trackEvents.push(...writeVarLen(restTicks), 0x90, midi, 96);
+        restTicks = 0;
+        // Note Off after 1 beat
+        trackEvents.push(...writeVarLen(ticksPerBeat), 0x80, midi, 64);
+      });
+      // End of Track
+      trackEvents.push(0x00, 0xff, 0x2f, 0x00);
+
+      const tLen = trackEvents.length;
+      const header = [
+        0x4d, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06,
+        0x00, 0x00, 0x00, 0x01,
+        (ticksPerBeat >> 8) & 0xff, ticksPerBeat & 0xff,
+        0x4d, 0x54, 0x72, 0x6b,
+        (tLen >> 24) & 0xff, (tLen >> 16) & 0xff, (tLen >> 8) & 0xff, tLen & 0xff
+      ];
+
+      const bytes = new Uint8Array([...header, ...trackEvents]);
+      const blob = new Blob([bytes], { type: 'audio/midi' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${safeFileName()}.mid`;
+      a.click();
+      showToast('MIDI(.mid) 파일을 저장했어요!');
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    function exportPdf() {
+      setScoreView('staff');
+      document.getElementById('printTitleHeader').textContent = `${state.title} — 악보 (${state.bpm} BPM)`;
+      showToast('인쇄 창에서 "PDF로 저장"을 선택하세요.');
+      setTimeout(() => window.print(), 220);
+    }
+
+    function safeFileName() {
+      return (state.title || 'boks_music').replace(/[^\w가-힣-]+/g, '_');
+    }
+
+    // =========================================================
+    // 4. PIANO ROLL CANVAS & SVG STAFF RENDERERS
+    // =========================================================
+    function drawPianoRoll() {
+      const canvas = document.getElementById('pianoRollCanvas');
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      const W = Math.round(rect.width * dpr);
+      const H = Math.round(rect.height * dpr);
+      if (canvas.width !== W || canvas.height !== H) {
+        canvas.width = W;
+        canvas.height = H;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, W, H);
+
+      const leftGutter = 42 * dpr;
+      const gridW = W - leftGutter;
+      const cellW = gridW / TOTAL_STEPS;
+      const rowH = H / PITCH_ROWS.length;
+
+      // Selected region tint
+      const sx = leftGutter + state.selStart * STEPS_PER_MEASURE * cellW;
+      const sw = (state.selEnd - state.selStart + 1) * STEPS_PER_MEASURE * cellW;
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.12)';
+      ctx.fillRect(sx, 0, sw, H);
+
+      // Horizontal pitch rows
+      PITCH_ROWS.forEach((midi, rIdx) => {
+        const y = rIdx * rowH;
+        ctx.fillStyle = rIdx % 2 === 0 ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.12)';
+        ctx.fillRect(leftGutter, y, gridW, rowH);
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(leftGutter, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+
+        // Piano key label on left
+        ctx.fillStyle = '#1E2534';
+        ctx.fillRect(0, y, leftGutter - 1, rowH - 1);
+        ctx.fillStyle = midi === 60 || midi === 72 ? '#FBBF24' : '#CBD5E1';
+        ctx.font = `700 ${10 * dpr}px JetBrains Mono, monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillText(NOTE_LABELS[midi], leftGutter / 2, y + rowH / 2 + 3.5 * dpr);
+      });
+
+      // Vertical beat / measure lines
+      for (let s = 0; s <= TOTAL_STEPS; s++) {
+        const x = leftGutter + s * cellW;
+        const isMeasure = s % STEPS_PER_MEASURE === 0;
+        ctx.strokeStyle = isMeasure ? 'rgba(148, 163, 184, 0.35)' : 'rgba(255, 255, 255, 0.05)';
+        ctx.lineWidth = isMeasure ? 1.5 * dpr : 1;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      }
+
+      // Draw active notes
+      state.notes.forEach((midi, step) => {
+        if (!midi) return;
+        const rIdx = PITCH_ROWS.indexOf(midi);
+        if (rIdx < 0) return;
+        const mIdx = Math.floor(step / STEPS_PER_MEASURE);
+        const inSel = mIdx >= state.selStart && mIdx <= state.selEnd;
+        const isNow = step === state.playStep;
+
+        const x = leftGutter + step * cellW + 2 * dpr;
+        const y = rIdx * rowH + 3 * dpr;
+        const w = Math.max(4 * dpr, cellW - 4 * dpr);
+        const h = Math.max(6 * dpr, rowH - 6 * dpr);
+
+        ctx.fillStyle = isNow ? '#10B981' : inSel ? '#F59E0B' : '#38BDF8';
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 4 * dpr);
+        ctx.fill();
+      });
+
+      // Playhead line
+      if (state.playStep >= 0) {
+        const px = leftGutter + state.playStep * cellW;
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.16)';
+        ctx.fillRect(px, 0, cellW, H);
+        ctx.strokeStyle = '#10B981';
+        ctx.lineWidth = 2 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(px, 0);
+        ctx.lineTo(px, H);
+        ctx.stroke();
+      }
+
+      canvas._geo = { leftGutter, cellW, rowH, dpr };
+    }
+
+    // Clean SVG Musical Staff (4 measures per line)
+    function renderStaffSvg() {
+      const container = document.getElementById('staffSvgContainer');
+      document.getElementById('staffTitleLabel').textContent = state.title;
+      document.getElementById('staffMetaLabel').textContent = `4/4 · BPM ${state.bpm} · ${SOUND_NAMES[state.soundStyle]} · 8마디`;
+      container.innerHTML = '';
+
+      // Staff vertical mapping (E4 bottom line = 64 -> y=78, F5 top = 77)
+      const staffYByMidi = { 60: 96, 62: 88, 64: 80, 65: 72, 67: 64, 69: 56, 71: 48, 72: 40 };
+
+      for (let rowStart = 0; rowStart < NUM_MEASURES; rowStart += 4) {
+        const svgW = 760;
+        const svgH = 124;
+        let lines = '';
+        for (let i = 0; i < 5; i++) {
+          const y = 80 - i * 16;
+          lines += `<line x1="20" y1="${y}" x2="${svgW - 12}" y2="${y}" stroke="#334155" stroke-width="1.2" />`;
+        }
+        // Treble clef symbol
+        let content = `<text x="24" y="76" font-size="58" fill="#0F172A" font-family="serif">𝄞</text>`;
+
+        for (let mi = 0; mi < 4; mi++) {
+          const mIdx = rowStart + mi;
+          const xStart = 72 + mi * 168;
+          const inSel = mIdx >= state.selStart && mIdx <= state.selEnd;
+
+          if (inSel) {
+            content += `<rect x="${xStart}" y="12" width="168" height="100" fill="rgba(245,158,11,0.14)" rx="6" />`;
+          }
+          // Measure barline & label
+          content += `<line x1="${xStart + 168}" y1="16" x2="${xStart + 168}" y2="80" stroke="#475569" stroke-width="1.5" />`;
+          content += `<text x="${xStart + 6}" y="24" font-size="10" font-weight="800" fill="${inSel ? '#B45309' : '#64748B'}">${mIdx + 1} · ${MEASURE_LABELS[mIdx]}</text>`;
+
+          for (let s = 0; s < STEPS_PER_MEASURE; s++) {
+            const step = mIdx * STEPS_PER_MEASURE + s;
+            const midi = state.notes[step];
+            const nx = xStart + 24 + s * 38;
+            if (!midi) {
+              content += `<text x="${nx}" y="58" font-size="14" text-anchor="middle" fill="#94A3B8">𝄽</text>`;
+              continue;
+            }
+            const ny = staffYByMidi[midi] ?? 64;
+            const isNow = step === state.playStep;
+            const color = isNow ? '#059669' : '#0F172A';
+            // Ledger line for C4
+            if (midi === 60) {
+              content += `<line x1="${nx - 11}" y1="${ny}" x2="${nx + 11}" y2="${ny}" stroke="#334155" stroke-width="1.3" />`;
+            }
+            content += `<ellipse cx="${nx}" cy="${ny}" rx="7.5" ry="5.5" transform="rotate(-18 ${nx} ${ny})" fill="${color}" />`;
+            content += `<line x1="${nx + 6.5}" y1="${ny}" x2="${nx + 6.5}" y2="${ny - 30}" stroke="${color}" stroke-width="1.6" />`;
+            content += `<text x="${nx}" y="114" font-size="9" font-weight="700" text-anchor="middle" fill="#475569">${NOTE_LABELS[midi]}</text>`;
+          }
+        }
+
+        const wrap = document.createElement('div');
+        wrap.innerHTML = `<svg viewBox="0 0 ${svgW} ${svgH}" class="w-full h-auto">${lines}${content}</svg>`;
+        container.appendChild(wrap);
+      }
+    }
+
+    // =========================================================
+    // 5. PLAYBACK ENGINE (Preview Score with Selected Sound)
+    // =========================================================
+    function togglePlayback(onlySelection = false) {
+      if (state.isPlaying) {
+        stopPlayback();
+        return;
+      }
+      ensureAudio();
+      state.isPlaying = true;
+      state.playOnlySelection = onlySelection;
+
+      const startStep = onlySelection ? state.selStart * STEPS_PER_MEASURE : 0;
+      const endStep = onlySelection ? (state.selEnd + 1) * STEPS_PER_MEASURE - 1 : TOTAL_STEPS - 1;
+      state.playStep = startStep;
+
+      document.getElementById('playScoreIcon').setAttribute('data-lucide', 'square');
       if (window.lucide) lucide.createIcons();
 
-      // Nav scroll
-      document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const target = document.getElementById('sec-' + btn.dataset.nav);
-          if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-      });
+      const stepMs = (60 / state.bpm) * 1000;
+      const tick = () => {
+        if (!state.isPlaying) return;
+        const mIdx = Math.floor(state.playStep / STEPS_PER_MEASURE);
+        const sInM = state.playStep % STEPS_PER_MEASURE;
 
-      // Samples
-      document.querySelectorAll('.sample-btn').forEach(btn => {
-        btn.addEventListener('click', () => loadSample(btn.dataset.sample));
-      });
-
-      // Audio Upload
-      const fileInput = document.getElementById('audio-file-input');
-      fileInput.addEventListener('change', async e => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-        document.getElementById('file-label').textContent = file.name;
-        try {
-          const res = await analyzeUploadedAudio(file);
-          state.title = res.title;
-          state.subtitle = res.subtitle;
-          state.baseKey = res.baseKey;
-          state.bpm = res.bpm;
-          state.measures = res.measures;
-          state.targetKey = 'auto';
-          state.semitoneShift = 0;
-          document.getElementById('inp-title').value = state.title;
-          document.getElementById('inp-subtitle').value = state.subtitle;
-          document.getElementById('inp-bpm').value = state.bpm;
-          runSimulatedProgress(() => { renderScore(); showToast('업로드한 오디오를 분석해 악보로 조판했습니다.'); });
-        } catch (err) {
-          showToast('오디오 파일을 해석할 수 없습니다. MP3/WAV 파일을 확인해주세요.');
+        // Play backing chord gently on beat 1 of each measure
+        if (sInM === 0 && MEASURE_CHORDS[mIdx]) {
+          MEASURE_CHORDS[mIdx].forEach(c => playNote(c, (60 / state.bpm) * 3.5, 0.08, 'epiano'));
         }
-      });
+        const midi = state.notes[state.playStep];
+        if (midi) playNote(midi, (60 / state.bpm) * 0.9, 0.24);
 
-      // Toggles
-      document.querySelectorAll('.perf-btn').forEach(b => b.addEventListener('click', () => {
-        state.perf = b.dataset.perf; updateToggleButtons(); renderScore();
-      }));
-      document.querySelectorAll('.fmt-btn').forEach(b => b.addEventListener('click', () => {
-        state.format = b.dataset.format; updateToggleButtons(); renderScore();
-      }));
-      document.querySelectorAll('.inst-btn').forEach(b => b.addEventListener('click', () => {
-        state.inst = b.dataset.inst; updateToggleButtons(); renderScore();
-      }));
-      document.getElementById('sel-chordform').addEventListener('change', e => {
-        state.chordForm = e.target.value; renderScore();
-      });
+        drawPianoRoll();
+        renderStaffSvg();
+        renderMeasureSelector();
+        updatePlayerBar();
 
-      // Engrave button
-      document.getElementById('btn-engrave').addEventListener('click', () => {
-        state.title = document.getElementById('inp-title').value;
-        state.subtitle = document.getElementById('inp-subtitle').value;
-        state.lyrics = document.getElementById('inp-lyrics').value;
-        runSimulatedProgress(() => { renderScore(); showToast('벡터 악보 조판이 완료되었습니다.'); });
-      });
+        state.playStep += 1;
+        if (state.playStep > endStep) {
+          if (onlySelection) {
+            state.playStep = startStep;
+          } else {
+            stopPlayback();
+          }
+        }
+      };
+      tick();
+      playTimer = setInterval(tick, stepMs);
+    }
 
-      // Correction Console
-      document.getElementById('sel-target-key').addEventListener('change', e => {
-        state.targetKey = e.target.value; renderScore();
-      });
-      document.getElementById('btn-bpm-down').addEventListener('click', () => {
-        state.bpm = Math.max(40, state.bpm - 2);
-        document.getElementById('inp-bpm').value = state.bpm; renderScore();
-      });
-      document.getElementById('btn-bpm-up').addEventListener('click', () => {
-        state.bpm = Math.min(220, state.bpm + 2);
-        document.getElementById('inp-bpm').value = state.bpm; renderScore();
-      });
-      document.getElementById('inp-bpm').addEventListener('change', e => {
-        state.bpm = Math.max(40, Math.min(220, parseInt(e.target.value, 10) || 120));
-        e.target.value = state.bpm; renderScore();
-      });
-      document.getElementById('btn-semi-down').addEventListener('click', () => {
-        state.semitoneShift = Math.max(-6, state.semitoneShift - 1); renderScore();
-      });
-      document.getElementById('btn-semi-up').addEventListener('click', () => {
-        state.semitoneShift = Math.min(6, state.semitoneShift + 1); renderScore();
-      });
-      document.getElementById('btn-re-engrave').addEventListener('click', () => {
-        state.title = document.getElementById('inp-title').value;
-        state.subtitle = document.getElementById('inp-subtitle').value;
-        state.lyrics = document.getElementById('inp-lyrics').value;
-        renderScore();
-        showToast('보정 설정을 반영해 다시 조판했습니다.');
-      });
+    function stopPlayback() {
+      state.isPlaying = false;
+      state.playStep = -1;
+      clearInterval(playTimer);
+      playTimer = null;
+      document.getElementById('playScoreIcon').setAttribute('data-lucide', 'play');
+      if (window.lucide) lucide.createIcons();
+      drawPianoRoll();
+      renderStaffSvg();
+      renderMeasureSelector();
+      updatePlayerBar();
+    }
 
-      // Playback & Exports
-      document.getElementById('btn-play').addEventListener('click', playScore);
-      document.getElementById('btn-print').addEventListener('click', () => window.print());
-      document.getElementById('btn-mxl').addEventListener('click', exportMusicXML);
-      document.getElementById('btn-mid').addEventListener('click', exportMIDI);
+    // =========================================================
+    // 6. UI RENDERERS
+    // =========================================================
+    function formatDuration(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
+    }
 
-      renderScore();
+    function renderEngineControls() {
+      const isAce = state.engine === 'ace';
+      const maxSec = isAce ? 480 : 300;
+      if (state.durationSec > maxSec) state.durationSec = maxSec;
+
+      document.getElementById('durationSlider').max = maxSec;
+      document.getElementById('durationSlider').value = state.durationSec;
+      document.getElementById('durationText').textContent = formatDuration(state.durationSec);
+      document.getElementById('maxLenHint').textContent = isAce ? '최대 8분' : '최대 5분';
+      document.getElementById('headerEngineBadge').textContent = isAce ? 'ACE V1 Flash' : 'YuE2';
+
+      document.querySelectorAll('.engine-btn').forEach(btn => {
+        btn.classList.toggle('engine-active', btn.dataset.engine === state.engine);
+      });
+    }
+
+    function renderMeasureSelector() {
+      const row = document.getElementById('measureSelectorRow');
+      row.innerHTML = '';
+      for (let m = 0; m < NUM_MEASURES; m++) {
+        const selected = m >= state.selStart && m <= state.selEnd;
+        const playing = state.isPlaying && Math.floor(state.playStep / STEPS_PER_MEASURE) === m;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `bar-pill rounded-xl p-2 border text-center ${
+          selected ? 'measure-selected' : 'panel-soft text-slate-300 hover:border-amber-400/50'
+        } ${playing ? 'measure-playing' : ''}`;
+        btn.innerHTML = `<div class="text-[11px] font-black">${m + 1}마디</div>
+                         <div class="text-[9px] opacity-75 truncate">${MEASURE_LABELS[m]}</div>`;
+        btn.addEventListener('click', e => {
+          if (e.shiftKey) {
+            state.selStart = Math.min(state.selStart, m);
+            state.selEnd = Math.max(state.selEnd, m);
+          } else if (state.selStart === state.selEnd && m >= state.selStart) {
+            state.selEnd = m;
+          } else {
+            state.selStart = m;
+            state.selEnd = m;
+          }
+          renderMeasureSelector();
+          drawPianoRoll();
+          renderStaffSvg();
+        });
+        row.appendChild(btn);
+      }
+      document.getElementById('selectedRangeBadge').textContent =
+        state.selStart === state.selEnd
+          ? `선택: ${state.selStart + 1}마디 (${MEASURE_LABELS[state.selStart]})`
+          : `선택: ${state.selStart + 1} ~ ${state.selEnd + 1}마디`;
+    }
+
+    function renderVersions() {
+      const list = document.getElementById('versionList');
+      document.getElementById('versionCountBadge').textContent = `${state.versions.length}개`;
+      list.innerHTML = '';
+      state.versions.forEach(v => {
+        const active = v.id === state.activeVersionId;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `w-full text-left rounded-2xl p-2.5 border transition ${
+          active
+            ? 'bg-emerald-500/15 border-emerald-400/45'
+            : 'panel-soft hover:border-white/25'
+        }`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-black ${active ? 'text-emerald-300' : 'text-slate-100'}">${v.label}</span>
+            <span class="text-[9px] font-mono-code text-slate-400">${v.createdAt}</span>
+          </div>
+          <div class="text-[10px] text-slate-300 mt-0.5 truncate">${v.note}</div>
+          <div class="text-[9px] text-slate-400 mt-0.5">${v.engine === 'ace' ? 'ACE V1 Flash' : 'YuE2'} · ${SOUND_NAMES[v.soundStyle]}</div>
+        `;
+        card.addEventListener('click', () => {
+          state.activeVersionId = v.id;
+          state.notes = [...v.notes];
+          state.soundStyle = v.soundStyle;
+          state.engine = v.engine;
+          document.getElementById('soundStyleSelect').value = v.soundStyle;
+          renderAll();
+          showToast(`${v.label} 버전을 불러왔어요`);
+        });
+        list.appendChild(card);
+      });
+    }
+
+    function updatePlayerBar() {
+      const activeV = state.versions.find(v => v.id === state.activeVersionId);
+      const curM = state.playStep >= 0 ? Math.floor(state.playStep / STEPS_PER_MEASURE) + 1 : 1;
+      document.getElementById('playerSongTitle').textContent = state.title;
+      document.getElementById('playerStatusMeta').textContent =
+        `${activeV ? activeV.label : 'V1'} · ${SOUND_NAMES[state.soundStyle]} · ${curM} / ${NUM_MEASURES}마디`;
+    }
+
+    function setScoreView(view) {
+      state.scoreView = view;
+      document.getElementById('pianoRollWrap').classList.toggle('hidden', view === 'staff');
+      document.getElementById('staffViewWrap').classList.toggle('hidden', view === 'roll');
+      const map = { roll: 'viewPianoRollBtn', staff: 'viewStaffBtn', both: 'viewBothBtn' };
+      Object.entries(map).forEach(([k, id]) => {
+        document.getElementById(id).className = k === view
+          ? 'score-tab px-3 py-1 rounded-lg text-xs font-extrabold transition bg-sky-500 text-slate-950'
+          : 'score-tab px-3 py-1 rounded-lg text-xs font-extrabold transition text-slate-400';
+      });
+      if (view !== 'staff') drawPianoRoll();
+      if (view !== 'roll') renderStaffSvg();
+    }
+
+    function switchMainTab(tab) {
+      document.getElementById('tab-studio').classList.toggle('hidden', tab !== 'studio');
+      document.getElementById('tab-setup').classList.toggle('hidden', tab !== 'setup');
+      document.querySelectorAll('.main-tab').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'main-tab px-3 py-1 rounded-lg text-xs font-extrabold transition bg-white text-slate-950'
+          : 'main-tab px-3 py-1 rounded-lg text-xs font-extrabold transition text-slate-400 hover:text-white';
+      });
+      if (tab === 'studio') drawPianoRoll();
+    }
+
+    function renderAll() {
+      renderEngineControls();
+      renderMeasureSelector();
+      renderVersions();
+      drawPianoRoll();
+      renderStaffSvg();
+      updatePlayerBar();
+    }
+
+    // =========================================================
+    // 7. EVENT WIRING
+    // =========================================================
+    document.querySelectorAll('.main-tab').forEach(btn => btn.addEventListener('click', () => switchMainTab(btn.dataset.tab)));
+
+    document.querySelectorAll('.engine-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.engine = btn.dataset.engine;
+        renderEngineControls();
+        showToast(`${state.engine === 'ace' ? 'ACE Music V1 Flash (최대 8분)' : 'YuE2 (최대 5분)'} 엔진으로 전환했어요`);
+      });
     });
+
+    document.getElementById('modeNewBtn').addEventListener('click', () => {
+      state.coverMode = false;
+      document.getElementById('modeNewBtn').className = 'flex-1 py-1.5 rounded-lg text-[11px] font-extrabold transition bg-white/15 text-white';
+      document.getElementById('modeCoverBtn').className = 'flex-1 py-1.5 rounded-lg text-[11px] font-extrabold transition text-slate-400';
+      document.getElementById('coverUploadBox').classList.add('hidden');
+    });
+    document.getElementById('modeCoverBtn').addEventListener('click', () => {
+      state.coverMode = true;
+      document.getElementById('modeCoverBtn').className = 'flex-1 py-1.5 rounded-lg text-[11px] font-extrabold transition bg-indigo-500/40 text-white';
+      document.getElementById('modeNewBtn').className = 'flex-1 py-1.5 rounded-lg text-[11px] font-extrabold transition text-slate-400';
+      document.getElementById('coverUploadBox').classList.remove('hidden');
+    });
+    document.getElementById('coverFileInput').addEventListener('change', e => {
+      const f = e.target.files?.[0];
+      if (f) document.getElementById('coverFileName').textContent = `선택됨: ${f.name}`;
+    });
+
+    document.getElementById('songTitleInput').addEventListener('input', e => {
+      state.title = e.target.value;
+      updatePlayerBar();
+      renderStaffSvg();
+    });
+    document.getElementById('durationSlider').addEventListener('input', e => {
+      state.durationSec = Number(e.target.value);
+      document.getElementById('durationText').textContent = formatDuration(state.durationSec);
+    });
+    document.getElementById('soundStyleSelect').addEventListener('change', e => {
+      state.soundStyle = e.target.value;
+      updatePlayerBar();
+      renderStaffSvg();
+    });
+    document.getElementById('bpmInput').addEventListener('change', e => {
+      state.bpm = Math.max(60, Math.min(180, Number(e.target.value) || 112));
+      e.target.value = state.bpm;
+      renderStaffSvg();
+    });
+
+    // Full song generation
+    document.getElementById('generateSongBtn').addEventListener('click', () => {
+      const newNotes = [];
+      for (let m = 0; m < NUM_MEASURES; m++) newNotes.push(...generateMeasureNotes(m));
+      const modeLabel = state.coverMode ? '커버곡 생성' : '새 곡 생성';
+      pushVersion(`${modeLabel} (${formatDuration(state.durationSec)})`, newNotes);
+      showToast(`${state.engine === 'ace' ? 'ACE V1 Flash' : 'YuE2'}로 새 버전이 생성되었어요!`);
+    });
+
+    // 4 Partial Regeneration Actions
+    document.getElementById('regenSelectedBtn').addEventListener('click', () => {
+      const next = [...state.notes];
+      for (let m = state.selStart; m <= state.selEnd; m++) {
+        const fresh = generateMeasureNotes(m + 1);
+        for (let s = 0; s < STEPS_PER_MEASURE; s++) next[m * STEPS_PER_MEASURE + s] = fresh[s];
+      }
+      pushVersion(`${state.selStart + 1}~${state.selEnd + 1}마디만 다시 생성`, next);
+      showToast('선택한 구간만 새 버전으로 재생성했어요!');
+    });
+
+    document.getElementById('regenToEndBtn').addEventListener('click', () => {
+      const next = [...state.notes];
+      for (let m = state.selStart; m < NUM_MEASURES; m++) {
+        const fresh = generateMeasureNotes(m + 3);
+        for (let s = 0; s < STEPS_PER_MEASURE; s++) next[m * STEPS_PER_MEASURE + s] = fresh[s];
+      }
+      pushVersion(`${state.selStart + 1}마디부터 끝까지 재생성`, next);
+      showToast('선택 구간부터 곡 마지막까지 다시 만들었어요!');
+    });
+
+    document.getElementById('keepMelodySwapSoundBtn').addEventListener('click', () => {
+      const order = ['piano', 'epiano', 'synth', 'guitar', 'organ'];
+      const nextSound = order[(order.indexOf(state.soundStyle) + 1) % order.length];
+      pushVersion(`멜로디 유지 · 사운드 → ${SOUND_NAMES[nextSound]}`, [...state.notes], nextSound);
+      showToast(`멜로디를 유지하고 '${SOUND_NAMES[nextSound]}' 사운드로 변경했어요!`);
+    });
+
+    document.getElementById('copyChorusBtn').addEventListener('click', () => {
+      const next = [...state.notes];
+      const srcLen = state.selEnd - state.selStart + 1;
+      const targetStart = state.selStart === 4 ? 6 : 4;
+      for (let i = 0; i < srcLen; i++) {
+        const dstM = targetStart + i;
+        if (dstM >= NUM_MEASURES) break;
+        for (let s = 0; s < STEPS_PER_MEASURE; s++) {
+          next[dstM * STEPS_PER_MEASURE + s] = state.notes[(state.selStart + i) * STEPS_PER_MEASURE + s];
+        }
+      }
+      pushVersion(`${state.selStart + 1}~${state.selEnd + 1}마디를 ${targetStart + 1}마디에 적용`, next);
+      showToast('선택한 후렴 구간을 다른 후렴 마디에도 복사 적용했어요!');
+    });
+
+    // Click Piano Roll to toggle/edit notes & audition
+    document.getElementById('pianoRollCanvas').addEventListener('pointerdown', e => {
+      const canvas = e.currentTarget;
+      const geo = canvas._geo;
+      if (!geo) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) * geo.dpr;
+      const y = (e.clientY - rect.top) * geo.dpr;
+      if (x < geo.leftGutter) return;
+
+      const step = Math.floor((x - geo.leftGutter) / geo.cellW);
+      const rIdx = Math.floor(y / geo.rowH);
+      if (step < 0 || step >= TOTAL_STEPS || rIdx < 0 || rIdx >= PITCH_ROWS.length) return;
+
+      const midi = PITCH_ROWS[rIdx];
+      state.notes[step] = state.notes[step] === midi ? null : midi;
+      if (state.notes[step]) playNote(midi, 0.45, 0.28);
+      drawPianoRoll();
+      renderStaffSvg();
+    });
+
+    // Score View toggles
+    document.getElementById('viewPianoRollBtn').addEventListener('click', () => setScoreView('roll'));
+    document.getElementById('viewStaffBtn').addEventListener('click', () => setScoreView('staff'));
+    document.getElementById('viewBothBtn').addEventListener('click', () => setScoreView('both'));
+
+    // Transport buttons
+    document.getElementById('playScoreBtn').addEventListener('click', () => togglePlayback(false));
+    document.getElementById('playSelectedBtn').addEventListener('click', () => togglePlayback(true));
+
+    // Exports
+    document.getElementById('exportAbcBtn').addEventListener('click', downloadAbc);
+    document.getElementById('exportMidiBtn').addEventListener('click', downloadMidi);
+    document.getElementById('exportPdfBtn').addEventListener('click', exportPdf);
+    document.getElementById('mobileExportAbc').addEventListener('click', downloadAbc);
+    document.getElementById('mobileExportMidi').addEventListener('click', downloadMidi);
+    document.getElementById('mobileExportPdf').addEventListener('click', exportPdf);
+    document.getElementById('exportAbcBottom').addEventListener('click', downloadMidi);
+
+    // PC Spec Recommender
+    document.querySelectorAll('.vram-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const v = Number(btn.dataset.vram);
+        state.selectedVram = v;
+        const rec = PC_RECS[v];
+        document.getElementById('recTitle').textContent = rec.title;
+        document.getElementById('recDesc').textContent = rec.desc;
+        document.querySelectorAll('.vram-btn').forEach(b => b.classList.toggle('engine-active', Number(b.dataset.vram) === v));
+      });
+    });
+    document.getElementById('applyRecBtn').addEventListener('click', () => {
+      const rec = PC_RECS[state.selectedVram] || PC_RECS[12];
+      state.engine = rec.engine;
+      switchMainTab('studio');
+      renderAll();
+      showToast(`추천 엔진(${rec.engine === 'ace' ? 'ACE V1 Flash' : 'YuE2'})을 적용했어요`);
+    });
+
+    document.getElementById('toggleInstallYue2').addEventListener('click', () => showToast('YuE2 엔진 무결성 확인 완료 (브라우저 시뮬레이션)'));
+    document.getElementById('toggleInstallAce').addEventListener('click', () => showToast('ACE Music V1 Flash 무결성 확인 완료 (브라우저 시뮬레이션)'));
+
+    window.addEventListener('resize', () => {
+      if (state.scoreView !== 'staff') drawPianoRoll();
+    });
+
+    // Boot
+    switchMainTab('studio');
+    setScoreView('roll');
+    renderAll();
+    document.querySelector('.vram-btn[data-vram="12"]').click();
+    if (window.lucide) lucide.createIcons();
   </script>
 </body>
 </html>
